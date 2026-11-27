@@ -1,42 +1,381 @@
 {
   "_note": "Mock data for the prototype. Shaped like the fields on state PDS, NSAP, PM-KISAN and NREGA portals. Not real people.",
-  "month": { "hi": "नवंबर 2026", "en": "November 2026" },
+  "month": {
+    "hi": "नवंबर 2026",
+    "en": "November 2026"
+  },
   "households": [
     {
       "card": "4729153068",
-      "head": { "hi": "कमला देवी", "en": "Kamla Devi" },
-      "village": { "hi": "कालवाड़, जयपुर", "en": "Kalwar, Jaipur" },
+      "head": {
+        "hi": "कमला देवी",
+        "en": "Kamla Devi"
+      },
+      "village": {
+        "hi": "कालवाड़, जयपुर",
+        "en": "Kalwar, Jaipur"
+      },
       "schemes": {
-        "ration": { "enrolled": true, "category": "AAY", "due": 35, "given": 35 },
-        "pension": { "enrolled": true, "type": { "hi": "विधवा", "en": "Widow" }, "amount": 1000, "dueDay": 5, "credited": false, "creditedDay": null },
-        "pmkisan": { "enrolled": false },
-        "mgnrega": { "enrolled": true, "days": 10, "due": 2810, "paid": 2810 }
-      }
+        "ration": {
+          "enrolled": true,
+          "category": "AAY",
+          "due": 35,
+          "given": 35
+        },
+        "pension": {
+          "enrolled": true,
+          "type": {
+            "hi": "विधवा",
+            "en": "Widow"
+          },
+          "amount": 1000,
+          "dueDay": 5,
+          "credited": false,
+          "creditedDay": null
+        },
+        "pmkisan": {
+          "enrolled": false
+        },
+        "mgnrega": {
+          "enrolled": true,
+          "days": 10,
+          "due": 2810,
+          "paid": 2810
+        }
+      },
+      "shop": "FPS-KLW-07"
     },
     {
       "card": "6183027451",
-      "head": { "hi": "रमेश मीणा", "en": "Ramesh Meena" },
-      "village": { "hi": "बस्सी, जयपुर", "en": "Bassi, Jaipur" },
+      "head": {
+        "hi": "रमेश मीणा",
+        "en": "Ramesh Meena"
+      },
+      "village": {
+        "hi": "बस्सी, जयपुर",
+        "en": "Bassi, Jaipur"
+      },
       "schemes": {
-        "ration": { "enrolled": true, "category": "PHH", "due": 25, "given": 25 },
-        "pension": { "enrolled": true, "type": { "hi": "वृद्धावस्था", "en": "Old age" }, "amount": 1150, "dueDay": 5, "credited": true, "creditedDay": 6 },
-        "pmkisan": { "enrolled": true, "instalment": 23, "amount": 2000, "status": "credited", "date": { "hi": "20 जून", "en": "20 June" } },
-        "mgnrega": { "enrolled": true, "days": 15, "due": 4215, "paid": 2810 }
-      }
+        "ration": {
+          "enrolled": true,
+          "category": "PHH",
+          "due": 25,
+          "given": 25
+        },
+        "pension": {
+          "enrolled": true,
+          "type": {
+            "hi": "वृद्धावस्था",
+            "en": "Old age"
+          },
+          "amount": 1150,
+          "dueDay": 5,
+          "credited": true,
+          "creditedDay": 6
+        },
+        "pmkisan": {
+          "enrolled": true,
+          "instalment": 23,
+          "amount": 2000,
+          "status": "credited",
+          "date": {
+            "hi": "20 जून",
+            "en": "20 June"
+          }
+        },
+        "mgnrega": {
+          "enrolled": true,
+          "days": 15,
+          "due": 4215,
+          "paid": 2810
+        }
+      },
+      "shop": "FPS-BSI-02"
     },
     {
       "card": "3056718294",
-      "head": { "hi": "फातिमा बानो", "en": "Fatima Bano" },
-      "village": { "hi": "चाकसू, जयपुर", "en": "Chaksu, Jaipur" },
+      "head": {
+        "hi": "फातिमा बानो",
+        "en": "Fatima Bano"
+      },
+      "village": {
+        "hi": "चाकसू, जयपुर",
+        "en": "Chaksu, Jaipur"
+      },
       "schemes": {
-        "ration": { "enrolled": true, "category": "PHH", "due": 20, "given": 15 },
-        "pension": { "enrolled": false },
-        "pmkisan": { "enrolled": true, "instalment": 24, "amount": 2000, "status": "held", "reason": { "hi": "ई-केवाईसी बाकी है", "en": "e-KYC is pending" } },
-        "mgnrega": { "enrolled": false }
-      }
+        "ration": {
+          "enrolled": true,
+          "category": "PHH",
+          "due": 20,
+          "given": 15
+        },
+        "pension": {
+          "enrolled": false
+        },
+        "pmkisan": {
+          "enrolled": true,
+          "instalment": 24,
+          "amount": 2000,
+          "status": "held",
+          "reason": {
+            "hi": "ई-केवाईसी बाकी है",
+            "en": "e-KYC is pending"
+          }
+        },
+        "mgnrega": {
+          "enrolled": false
+        }
+      },
+      "shop": "FPS-CKS-11"
     }
   ],
   "complaints": [
-    { "id": "3917", "card": "6183027451", "scheme": "mgnrega", "status": { "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई", "en": "Under review, sent to the block office" } }
+    {
+      "id": "3917",
+      "card": "6183027451",
+      "scheme": "mgnrega",
+      "shop": "FPS-BSI-02",
+      "due": 4215,
+      "received": 2810,
+      "recordGiven": 2810,
+      "unit": "inr",
+      "filedAt": "2026-11-09T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    },
+    {
+      "id": "2604",
+      "card": "5550193842",
+      "scheme": "ration",
+      "shop": "FPS-KLW-07",
+      "due": 35,
+      "received": 28,
+      "recordGiven": 35,
+      "unit": "kg",
+      "filedAt": "2026-11-04T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    },
+    {
+      "id": "2611",
+      "card": "5550277310",
+      "scheme": "ration",
+      "shop": "FPS-KLW-07",
+      "due": 20,
+      "received": 15,
+      "recordGiven": 20,
+      "unit": "kg",
+      "filedAt": "2026-11-06T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    },
+    {
+      "id": "2738",
+      "card": "5550311987",
+      "scheme": "ration",
+      "shop": "FPS-KLW-07",
+      "due": 25,
+      "received": 20,
+      "recordGiven": 25,
+      "unit": "kg",
+      "filedAt": "2026-11-12T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "शिकायत दर्ज हो गई है, जांच के लिए भेजी गई",
+        "en": "Registered and sent for review"
+      }
+    },
+    {
+      "id": "2802",
+      "card": "5550426653",
+      "scheme": "ration",
+      "shop": "FPS-KLW-07",
+      "due": 35,
+      "received": 30,
+      "recordGiven": 35,
+      "unit": "kg",
+      "filedAt": "2026-11-18T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "शिकायत दर्ज हो गई है, जांच के लिए भेजी गई",
+        "en": "Registered and sent for review"
+      }
+    },
+    {
+      "id": "2655",
+      "card": "5550518820",
+      "scheme": "ration",
+      "shop": "FPS-SNG-04",
+      "due": 15,
+      "received": 10,
+      "recordGiven": 15,
+      "unit": "kg",
+      "filedAt": "2026-11-07T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "हल हो गई, बाकी राशन दिया गया",
+        "en": "Resolved, the remaining ration was given"
+      }
+    },
+    {
+      "id": "2719",
+      "card": "5550604471",
+      "scheme": "pension",
+      "shop": "FPS-SNG-04",
+      "due": 1150,
+      "received": 0,
+      "recordGiven": 0,
+      "unit": "inr",
+      "filedAt": "2026-11-10T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    },
+    {
+      "id": "2690",
+      "card": "5550739102",
+      "scheme": "ration",
+      "shop": "FPS-AMR-09",
+      "due": 30,
+      "received": 25,
+      "recordGiven": 30,
+      "unit": "kg",
+      "filedAt": "2026-11-08T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    },
+    {
+      "id": "2777",
+      "card": "5550853364",
+      "scheme": "ration",
+      "shop": "FPS-AMR-09",
+      "due": 20,
+      "received": 16,
+      "recordGiven": 20,
+      "unit": "kg",
+      "filedAt": "2026-11-15T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "शिकायत दर्ज हो गई है, जांच के लिए भेजी गई",
+        "en": "Registered and sent for review"
+      }
+    },
+    {
+      "id": "2741",
+      "card": "5550961275",
+      "scheme": "mgnrega",
+      "shop": "FPS-CKS-11",
+      "due": 3372,
+      "received": 1686,
+      "recordGiven": 1686,
+      "unit": "inr",
+      "filedAt": "2026-11-13T10:00:00+05:30",
+      "month": {
+        "hi": "नवंबर 2026",
+        "en": "November 2026"
+      },
+      "status": {
+        "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई",
+        "en": "Under review, sent to the block office"
+      }
+    }
+  ],
+  "shops": [
+    {
+      "id": "FPS-KLW-07",
+      "name": {
+        "hi": "उचित मूल्य दुकान 7, कालवाड़",
+        "en": "Fair Price Shop 7, Kalwar"
+      },
+      "village": {
+        "hi": "कालवाड़",
+        "en": "Kalwar"
+      }
+    },
+    {
+      "id": "FPS-BSI-02",
+      "name": {
+        "hi": "उचित मूल्य दुकान 2, बस्सी",
+        "en": "Fair Price Shop 2, Bassi"
+      },
+      "village": {
+        "hi": "बस्सी",
+        "en": "Bassi"
+      }
+    },
+    {
+      "id": "FPS-CKS-11",
+      "name": {
+        "hi": "उचित मूल्य दुकान 11, चाकसू",
+        "en": "Fair Price Shop 11, Chaksu"
+      },
+      "village": {
+        "hi": "चाकसू",
+        "en": "Chaksu"
+      }
+    },
+    {
+      "id": "FPS-SNG-04",
+      "name": {
+        "hi": "उचित मूल्य दुकान 4, सांगानेर",
+        "en": "Fair Price Shop 4, Sanganer"
+      },
+      "village": {
+        "hi": "सांगानेर",
+        "en": "Sanganer"
+      }
+    },
+    {
+      "id": "FPS-AMR-09",
+      "name": {
+        "hi": "उचित मूल्य दुकान 9, आमेर",
+        "en": "Fair Price Shop 9, Amer"
+      },
+      "village": {
+        "hi": "आमेर",
+        "en": "Amer"
+      }
+    }
   ]
 }

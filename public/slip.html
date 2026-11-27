@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>शिकायत पर्ची · Complaint slip — Hisaab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <style>
+    body { font-family: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif; background: #f5f3ee; color: #1d2433; margin: 0; padding: 24px; }
+    .slip { max-width: 620px; margin: 0 auto; background: #fff; border: 2px dashed #0f6e56; border-radius: 14px; padding: 26px 30px; }
+    h1 { margin: 0 0 4px; font-size: 24px; color: #0a4d3c; }
+    .sub { color: #677086; margin: 0 0 18px; font-size: 14px; }
+    .id { font-size: 34px; font-weight: 800; letter-spacing: 6px; font-family: ui-monospace, monospace; margin: 6px 0 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e3e6ee; vertical-align: top; }
+    th { width: 42%; color: #4a5468; font-weight: 600; }
+    .gap { color: #b3261e; font-weight: 700; }
+    .help { margin-top: 18px; padding: 12px 14px; background: #fff4e5; border-radius: 10px; font-size: 15px; }
+    .actions { text-align: center; margin-top: 18px; }
+    button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: #0f6e56; color: #fff; cursor: pointer; }
+    .err { max-width: 620px; margin: 40px auto; text-align: center; }
+    .note { font-size: 12px; color: #677086; margin-top: 14px; }
+    @media print { body { background: #fff; padding: 0; } .actions { display: none; } }
+  </style>
+</head>
+<body>
+  <div id="root"><p class="err">लोड हो रहा है… Loading…</p></div>
+  <script src="/js/nlu.js"></script>
+  <script src="/js/dialog.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    const root = document.getElementById('root');
+    const q = new URLSearchParams(location.search);
+    const NAMES = { ration: 'राशन · Ration (PDS)', pension: 'पेंशन · Pension', pmkisan: 'पीएम किसान · PM Kisan', mgnrega: 'मनरेगा · MGNREGA' };
+    const UNIT = { kg: 'किलो / kg', inr: 'रुपये / ₹' };
+    function row(t, k, v, cls) {
+      const tr = document.createElement('tr');
+      const th = document.createElement('th'); th.textContent = k;
+      const td = document.createElement('td'); td.textContent = v;
+      if (cls) td.className = cls;
+      tr.append(th, td);
+      t.appendChild(tr);
+    }
+    fetch('/api/complaints/slip?id=' + encodeURIComponent(q.get('id') || '') + '&token=' + encodeURIComponent(q.get('token') || ''))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((c) => {
+        root.innerHTML = '';
+        const box = document.createElement('div');
+        box.className = 'slip';
+        const h = document.createElement('h1'); h.textContent = 'शिकायत पर्ची · Complaint slip';
+        const sub = document.createElement('p'); sub.className = 'sub'; sub.textContent = 'Hisaab — welfare check by voice';
+        const idl = document.createElement('div'); idl.textContent = 'शिकायत नंबर · Complaint number';
+        const id = document.createElement('div'); id.className = 'id'; id.textContent = c.id;
+        const t = document.createElement('table');
+        row(t, 'मुखिया · Head of family', c.head.hi + ' (' + c.head.en + ')');
+        row(t, 'राशन कार्ड · Ration card', c.card);
+        row(t, 'गांव · Village', c.village.hi + ' · ' + c.village.en);
+        if (c.shopName) row(t, 'राशन दुकान · Ration shop', c.shopName.hi + ' · ' + c.shopName.en);
+        row(t, 'योजना · Scheme', NAMES[c.scheme] || c.scheme);
+        row(t, 'महीना · Month', c.month.hi + ' · ' + c.month.en);
+        row(t, 'देय · Due', c.due + ' ' + UNIT[c.unit]);
+        row(t, 'मिला · Received', c.received + ' ' + UNIT[c.unit]);
+        if (c.recordGiven !== null && c.recordGiven > c.received) row(t, 'रिकॉर्ड में दिखाया · Records show given', c.recordGiven + ' ' + UNIT[c.unit], 'gap');
+        row(t, 'कमी · Short by', (c.due - c.received) + ' ' + UNIT[c.unit], 'gap');
+        row(t, 'दर्ज · Filed', new Date(c.filedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+        row(t, 'स्थिति · Status', c.status.hi + ' · ' + c.status.en);
+        const help = document.createElement('div'); help.className = 'help';
+        const hl = window.Dialog.HELPLINES[c.scheme];
+        help.textContent = 'अगर हल न हो: ' + hl.hi.replace(/(\d) (?=\d)/g, '$1') + '  ·  ' + hl.en;
+        const note = document.createElement('p'); note.className = 'note';
+        note.textContent = 'Card number is partly hidden. Your identity is shared only with the officials resolving the complaint, never with the ration dealer. Prototype — sample data.';
+        const actions = document.createElement('div'); actions.className = 'actions';
+        const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'प्रिंट / PDF सेव करें · Print or save as PDF';
+        btn.addEventListener('click', () => window.print());
+        actions.appendChild(btn);
+        box.append(h, sub, idl, id, t, help, note, actions);
+        root.appendChild(box);
+      })
+      .catch(() => {
+        root.innerHTML = '<p class="err">पर्ची नहीं मिली। कॉल के दौरान दर्ज की गई शिकायत की ही पर्ची खुलती है।<br>Slip not found. Slips open only for a complaint filed in the current call session.</p>';
+      });
+  })();
+  </script>
+</body>
+</html>

@@ -106,3 +106,8 @@ test('name matching', () => {
 test('digit grouping for read-back', () => {
   assert.equal(NLU.groupDigits('4729153068'), '4 7 2, 9 1 5, 3 0 6 8');
 });
+
+test('helpline questions', () => {
+  assert.equal(NLU.classify('राशन की शिकायत कहां करें, हेल्पलाइन नंबर बताओ').intent, 'helpline');
+  assert.equal(NLU.classify('kis number pe shikayat karu').intent, 'helpline');
+});

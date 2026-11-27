@@ -205,3 +205,25 @@ test('Bhojpuri / Marwari phrasing is understood', async () => {
   assert.equal(r.state, 'ask_card');
   assert.ok(r.debug.dialect.length >= 2);
 });
+
+test('after filing: helpline is read out and a slip is offered', async () => {
+  const { conv, say, hi } = newCall();
+  await conv.handle({ type: 'start' });
+  await say('घर का हिसाब', 0.9);
+  await say('4 7 2 9 1 5 3 0 6 8', 0.9);
+  await say('हाँ', 0.9);
+  await say('कमला देवी', 0.9);
+  await say('मुझे सिर्फ 30 किलो मिला', 0.9);
+  await say('हाँ', 0.9);
+  const r = await say('हाँ', 0.9);
+  assert.match(hi(r), /1 9 6 7/);
+  assert.ok(r.slip && r.slip.id && r.slip.token);
+});
+
+test('helpline question without verification', async () => {
+  const { conv, say, hi } = newCall();
+  await conv.handle({ type: 'start' });
+  const r = await say('पीएम किसान की शिकायत किस नंबर पर करें', 0.9);
+  assert.match(hi(r), /1 5 5 2 6 1/);
+  assert.equal(r.state, 'listen');
+});

@@ -19,7 +19,8 @@ function createStore(dataFile) {
   const file = dataFile || path.join(__dirname, '..', 'data', 'households.json');
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   const households = new Map(data.households.map((h) => [h.card, h]));
-  const complaints = data.complaints.map((c) => Object.assign({}, c));
+  const shops = new Map((data.shops || []).map((s) => [s.id, s]));
+  const complaints = data.complaints.map((c) => Object.assign({}, c, { filedAt: new Date(c.filedAt).toISOString() }));
   const sessions = new Map();
 
   function cleanCard(card) {
@@ -77,9 +78,15 @@ function createStore(dataFile) {
     const b = body || {};
     if (!SCHEMES.has(b.scheme)) return { error: 'bad_scheme' };
     const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : null);
+    // One open complaint per family, scheme and month: repeat calls must not
+    // inflate a shop's count in the officials' view.
+    const existing = complaints.find((x) => x.card === card && x.scheme === b.scheme && x.month === data.month && !/resolved/i.test(x.status.en));
+    if (existing) return { id: existing.id, duplicate: true };
+    const h = households.get(card);
     const c = {
       id: newComplaintId(),
       card,
+      shop: h.shop || null,
       scheme: b.scheme,
       unit: b.unit === 'kg' ? 'kg' : 'inr',
       due: num(b.due),
@@ -99,12 +106,73 @@ function createStore(dataFile) {
     return complaints.filter((c) => c.card === card).map((c) => ({ id: c.id, scheme: c.scheme, status: c.status }));
   }
 
+  const maskCard = (card) => 'XXXXXX' + String(card).slice(-4);
+
+  /** One complaint, for the printable slip. Only for the caller who filed it. */
+  function getComplaint(token, id) {
+    const card = cardForToken(token);
+    if (!card) return null;
+    const c = complaints.find((x) => x.id === String(id) && x.card === card);
+    if (!c) return null;
+    const h = households.get(card);
+    return Object.assign({}, c, {
+      card: maskCard(card),
+      head: h.head,
+      village: h.village,
+      shopName: c.shop && shops.has(c.shop) ? shops.get(c.shop).name : null
+    });
+  }
+
+  /**
+   * Officials' view: complaints grouped by ration shop. Card numbers are
+   * masked and no caller names are included, so the view can be shared
+   * with a block office without exposing who complained.
+   */
+  function officialsSummary() {
+    const byShop = new Map();
+    for (const c of complaints) {
+      const key = c.shop || 'unknown';
+      if (!byShop.has(key)) byShop.set(key, { shop: key, name: shops.has(key) ? shops.get(key).name : { hi: key, en: key }, total: 0, rationShort: 0, kgShort: 0, open: 0, schemes: {}, last: null });
+      const s = byShop.get(key);
+      s.total++;
+      s.schemes[c.scheme] = (s.schemes[c.scheme] || 0) + 1;
+      if (!/resolved|हल/i.test(c.status.en)) s.open++;
+      if (c.scheme === 'ration' && c.unit === 'kg' && c.due !== null && c.received !== null && c.received < c.due) {
+        s.rationShort++;
+        s.kgShort += c.due - c.received;
+      }
+      if (!s.last || c.filedAt > s.last) s.last = c.filedAt;
+    }
+    const shopsOut = Array.from(byShop.values())
+      .map((s) => Object.assign(s, { flag: s.rationShort >= 3 }))
+      .sort((a, b) => (b.flag - a.flag) || (b.rationShort - a.rationShort) || (b.total - a.total));
+    const recent = complaints.slice()
+      .sort((a, b) => (a.filedAt < b.filedAt ? 1 : -1))
+      .slice(0, 15)
+      .map((c) => ({
+        id: c.id, card: maskCard(c.card), scheme: c.scheme, shop: c.shop,
+        shopName: c.shop && shops.has(c.shop) ? shops.get(c.shop).name : null,
+        due: c.due, received: c.received, recordGiven: c.recordGiven, unit: c.unit, filedAt: c.filedAt, status: c.status
+      }));
+    const schemes = {};
+    for (const c of complaints) schemes[c.scheme] = (schemes[c.scheme] || 0) + 1;
+    return { total: complaints.length, month: data.month, shops: shopsOut, schemes, recent };
+  }
+
+  /** Words to prime the speech engine with: names and places in the records. */
+  function keyterms() {
+    const out = [];
+    for (const h of data.households) out.push(h.head.hi, h.village.hi.split(',')[0]);
+    for (const s of data.shops || []) out.push(s.village.hi);
+    return out;
+  }
+
   /** Sample callers shown in the judge panel so anyone can test the flow. */
   function demoCallers() {
     return data.households.map((h) => ({ card: h.card, head: h.head, village: h.village }));
   }
 
-  return { verifyCard, verifyName, getHousehold, fileComplaint, listComplaints, demoCallers };
+  return { verifyCard, verifyName, getHousehold, fileComplaint, listComplaints, getComplaint, officialsSummary, keyterms, demoCallers };
 }
 
 module.exports = { createStore };

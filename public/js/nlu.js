@@ -335,6 +335,8 @@
   const BYE_P = ['bas itna', 'bas ho gaya', 'band karo', 'phone rakh', 'that is all', 'thats all', 'बस इतना', 'बस हो गया', 'बंद करो', 'फोन रख'];
   const COMPLAINT = new Set(['shikayat', 'complaint', 'complain', 'शिकायत', 'कंप्लेंट', 'कम्प्लेंट', 'शिकायत']);
   const STATUS_P = ['kya hua', 'status', 'kahan tak', 'क्या हुआ', 'कहां तक', 'स्टेटस'];
+  const HELPLINE_W = new Set(['helpline', 'हेल्पलाइन', 'tollfree', 'टोलफ्री']);
+  const HELPLINE_P = ['kahan shikayat', 'kaha shikayat', 'कहां शिकायत', 'कहाँ शिकायत', 'kis number', 'किस नंबर', 'phone number', 'फोन नंबर', 'which number', 'where to complain', 'toll free'];
   const RECEIVED = new Set(['mila', 'aaya', 'got', 'received', 'get', 'came', 'arrived', 'मिला', 'आया', 'पाया', 'diya', 'दिया']);
   const QUESTION_P = ['ki nahi', 'ya nahi', 'or not', 'कि नहीं', 'की नहीं', 'या नहीं'];
   const QUESTION_W = new Set(['kya', 'kitna', 'kab', 'kyun', 'what', 'how', 'when', 'did', 'क्या', 'कितना', 'कब', 'क्यों', 'kyakya', 'क्याक्या']);
@@ -345,7 +347,7 @@
   /**
    * Classify what the caller wants.
    * Returns { intent, schemes, quantity, yesNo, lang, changes }.
-   * intent is one of: repeat, bye, complaint_status, report_gap, complaint,
+   * intent is one of: repeat, bye, complaint_status, helpline, report_gap, complaint,
    * check_one, check_all, yes, no, unknown.
    */
   function classify(raw) {
@@ -364,6 +366,7 @@
     if (hasPhrase(text, REPEAT_P)) return Object.assign(base, { intent: 'repeat' });
     if (hasAny(toks, BYE) || hasPhrase(text, BYE_P)) return Object.assign(base, { intent: 'bye' });
     if (hasAny(toks, COMPLAINT) && hasPhrase(text, STATUS_P)) return Object.assign(base, { intent: 'complaint_status' });
+    if (hasAny(toks, HELPLINE_W) || hasPhrase(text, HELPLINE_P)) return Object.assign(base, { intent: 'helpline' });
     if (quantity && (received || quantity.shortfall) && !hasPhrase(text, QUESTION_P) && !(toks.includes('kitna') || toks.includes('कितना'))) {
       return Object.assign(base, { intent: 'report_gap' });
     }

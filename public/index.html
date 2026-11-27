@@ -20,7 +20,8 @@
     <div class="badges">
       <span class="badge">Voice-first</span>
       <span class="badge">Hindi · Marwari · Bhojpuri · English</span>
-      <span class="badge ok">No API keys</span>
+      <span class="badge ok">No API keys needed</span>
+      <a class="badge link" href="/officials.html" target="_blank" rel="noopener">Officials' view →</a>
     </div>
   </header>
 
@@ -46,6 +47,7 @@
         <div id="callScreen" class="call-screen" hidden>
           <div id="chat" class="chat" aria-live="polite"></div>
           <div id="interim" class="interim"></div>
+          <div class="levelwrap" id="levelWrap" hidden><span class="meter big"><span id="levelBar"></span></span> <span class="muted" id="levelMsg">mic level</span></div>
 
           <div id="keypad" class="keypad" hidden>
             <div id="keypadDisplay" class="keypad-display" aria-live="polite"></div>
@@ -62,7 +64,7 @@
               <span class="mic-icon" aria-hidden="true">🎙️</span>
             </button>
             <span id="micLabel" class="mic-label">Tap to speak</span>
-            <button id="endBtn" class="end-btn" type="button" aria-label="End call">✕</button>
+            <button id="endBtn" class="end-btn" type="button" aria-label="End call">कॉल बंद · End</button>
           </div>
         </div>
       </div>
@@ -85,13 +87,28 @@
 
       <div class="card">
         <h2>Settings</h2>
+        <label class="toggle">Speech engine
+          <select id="engineSel">
+            <option value="auto">Auto (Sarvam if a key is set, else browser)</option>
+            <option value="browser">Browser speech recognition (free, no key)</option>
+            <option value="sarvam">Sarvam AI (better on Indian accents and dialects)</option>
+          </select>
+        </label>
+        <div class="toggle mictest">Microphone
+          <select id="micSel"><option value="">System default</option></select>
+          <button id="micTestBtn" type="button">Test mic (4 s)</button>
+          <span class="meter big"><span id="micTestBar"></span></span>
+          <span id="micTestMsg" class="muted"></span>
+        </div>
         <label class="toggle"><input id="noiseToggle" type="checkbox"> Play market background noise</label>
         <label class="toggle"><input id="autoListen" type="checkbox" checked> Hands-free (listen automatically after each reply)</label>
         <label class="toggle"><input id="showEn" type="checkbox" checked> Show English subtitles</label>
         <dl class="status">
-          <dt>Speech recognition</dt><dd id="srStatus">checking…</dd>
+          <dt>Speech engine in use</dt><dd id="engineStatus">checking…</dd>
+          <dt>Sarvam AI</dt><dd id="sarvamStatus">checking…</dd>
+          <dt>Browser recognition</dt><dd id="srStatus">checking…</dd>
           <dt>Voice</dt><dd id="ttsStatus">checking…</dd>
-          <dt>API keys</dt><dd>None needed — speech runs in the browser</dd>
+          <dt>API keys</dt><dd>None needed. Sarvam is optional (SARVAM_API_KEY on the server).</dd>
         </dl>
       </div>
 
@@ -107,6 +124,11 @@
           <dt>Amount</dt><dd id="dQty">—</dd>
           <dt>Step</dt><dd id="dState">—</dd>
         </dl>
+        <div id="lastRec" class="lastrec" hidden>
+          <b>Last recording sent to Sarvam:</b> <span id="lastRecInfo"></span>
+          <audio id="lastRecAudio" controls preload="none"></audio>
+          <div>Sarvam returned: <span id="lastRecText">…</span></div>
+        </div>
         <p class="rule">Rule: card numbers, amounts and names are always read back. Anything below 75% confidence is asked again instead of guessed.</p>
       </div>
 

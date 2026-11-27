@@ -29,6 +29,15 @@
   const UNIT = { kg: { hi: 'किलो', en: 'kg' }, inr: { hi: 'रुपये', en: 'rupees' } };
   const GOT = { kg: 'मिला', inr: 'मिले' };
 
+  // Where to complain, per scheme (Rajasthan). Spoken digit by digit.
+  // 1967: national PDS helpline. 181: Rajasthan Sampark grievance helpline. 155261: PM-KISAN helpline.
+  const HELPLINES = {
+    ration: { numbers: ['1967', '181'], hi: 'राशन की शिकायत 1 9 6 7 पर, या राजस्थान संपर्क 1 8 1 पर भी कर सकते हैं।', en: 'For ration, call 1967, or Rajasthan Sampark on 181.' },
+    pension: { numbers: ['181'], hi: 'पेंशन की शिकायत राजस्थान संपर्क 1 8 1 पर कर सकते हैं।', en: 'For pension, call Rajasthan Sampark on 181.' },
+    mgnrega: { numbers: ['181'], hi: 'मनरेगा की शिकायत राजस्थान संपर्क 1 8 1 पर कर सकते हैं।', en: 'For MGNREGA, call Rajasthan Sampark on 181.' },
+    pmkisan: { numbers: ['155261'], hi: 'पीएम किसान की शिकायत 1 5 5 2 6 1 पर कर सकते हैं।', en: 'For PM Kisan, call 155261.' }
+  };
+
   function ord(n) {
     const s = ['th', 'st', 'nd', 'rd'];
     const v = n % 100;
@@ -129,6 +138,9 @@
     },
     sendIt: () => ({ hi: 'क्या यह शिकायत भेज दूँ? हाँ या ना।', en: 'Shall I send this complaint? Yes or no.' }),
     filed: (id) => ({ hi: `शिकायत दर्ज हो गई। आपका शिकायत नंबर है ${spaced(id)}।`, en: `Your complaint is registered. Your complaint number is ${spaced(id)}.` }),
+    followUp: (scheme) => ({ hi: 'अगर हल न हो, तो ' + HELPLINES[scheme].hi, en: 'If it is not resolved: ' + HELPLINES[scheme].en }),
+    helpline: (scheme) => ({ hi: HELPLINES[scheme].hi, en: HELPLINES[scheme].en }),
+    alreadyFiled: (id) => ({ hi: `इस महीने की यह शिकायत पहले से दर्ज है। शिकायत नंबर है ${spaced(id)}।`, en: `This complaint is already registered for this month. The complaint number is ${spaced(id)}.` }),
     cancelled: () => ({ hi: 'ठीक है, शिकायत नहीं भेजी।', en: 'Okay, the complaint was not sent.' }),
     statusNone: () => ({ hi: 'आपकी कोई शिकायत दर्ज नहीं है।', en: 'You have no complaints on record.' }),
     statusItem: (c) => ({
@@ -414,6 +426,12 @@
         return this.out([M.examples()]);
       }
 
+      if (intent === 'helpline') {
+        const schemes = c.schemes.length ? [c.schemes[0].scheme] : ['ration', 'pension', 'pmkisan'];
+        this.lastQuestion = 'anythingElse';
+        return this.out(schemes.map(M.helpline).concat([M.anythingElse()]));
+      }
+
       if (intent === 'unknown') {
         this.unknowns++;
         return this.out([M.notUnderstood(), M.examples()]);
@@ -605,7 +623,8 @@
         this.gap = null;
         this.state = 'listen';
         this.lastQuestion = 'anythingElse';
-        return this.out([M.filed(r.id), M.anythingElse()]);
+        const first = r.duplicate ? M.alreadyFiled(r.id) : M.filed(r.id);
+        return this.out([first, M.followUp(g.scheme), M.anythingElse()], 'speech', { slip: { id: r.id, token: this.token } });
       }
       if (c.yesNo === 'no') {
         this.gap = null;
@@ -617,5 +636,5 @@
     }
   }
 
-  return { Conversation, M, CONF_OK, CONF_NOISE };
+  return { Conversation, M, HELPLINES, CONF_OK, CONF_NOISE };
 });

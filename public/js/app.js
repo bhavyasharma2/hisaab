@@ -79,14 +79,27 @@
     scrollChat();
   }
 
+  function addSlipLink(slip) {
+    const a = el('a', 'slip-link', '📄 शिकायत पर्ची देखें / प्रिंट करें · Complaint slip');
+    a.href = '/slip.html?id=' + encodeURIComponent(slip.id) + '&token=' + encodeURIComponent(slip.token);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    $('chat').appendChild(a);
+    scrollChat();
+  }
+
   function setMic(state) {
     const btn = $('micBtn');
     btn.classList.toggle('listening', state === 'listening');
     btn.classList.toggle('speaking', state === 'speaking');
+    // While listening the mic button becomes ✕: press it when done speaking.
+    btn.querySelector('.mic-icon').textContent = state === 'listening' ? '✕' : '🎙️';
+    btn.setAttribute('aria-label', state === 'listening' ? 'Done speaking' : 'Speak');
     $('micLabel').textContent = {
-      listening: 'Listening… / सुन रहे हैं',
+      listening: 'बोलिए… बोल चुके हों तो ✕ दबाएँ · Speak, then press ✕ when done',
       speaking: 'Speaking — tap to interrupt',
       thinking: 'Checking…',
+      transcribing: 'Sarvam is transcribing…',
       idle: 'Tap to speak / बोलने के लिए दबाएँ'
     }[state] || '';
   }
@@ -206,6 +219,7 @@
     $('dState').textContent = r.state.replace(/_/g, ' ');
     renderRecords();
     addBot(r.say, r.lang);
+    if (r.slip) addSlipLink(r.slip);
     showKeypad(r.expect === 'keypad');
     setMic('speaking');
     for (const line of r.say) {
@@ -225,6 +239,7 @@
     setMic('listening');
     $('interim').textContent = '';
     const res = await window.Voice.listen();
+    $('levelWrap').hidden = true;
     if (my !== turnId || !inCall) return;
     $('interim').textContent = '';
     if (res.aborted) return;
@@ -239,12 +254,25 @@
       }
       return;
     }
+    if (res.nosound) {
+      // The microphone delivered silence: don't send it anywhere, explain instead.
+      banner('No sound is reaching the app from your microphone. In Settings, pick a different microphone and press “Test mic”. Also check that no other app (for example a dictation app) is holding the microphone.');
+      return process({ type: 'utterance', text: '', confidence: 0 });
+    }
+    if (res.sarvamFailed) {
+      // Never leave the caller stuck: switch to the browser engine and ask again.
+      banner('Sarvam speech recognition failed (' + res.detail + '). Switched to browser speech recognition.');
+      $('engineSel').value = 'browser';
+      applyEngine();
+      return process({ type: 'utterance', text: '', confidence: 0 });
+    }
     if (res.silence) return process({ type: 'silence' });
-    addUser(res.text, res.confidence, 'voice');
+    addUser(res.text, res.confidence, res.engine === 'sarvam' ? 'voice · Sarvam' : 'voice · browser');
     return process({ type: 'utterance', text: res.text, confidence: res.confidence });
   }
 
   async function startCall() {
+    window.Voice.unlockAudio(); // must run inside the click
     window.Voice.init();
     inCall = true;
     $('idleScreen').hidden = true;
@@ -280,12 +308,18 @@
   $('endBtn').addEventListener('click', () => endCall(true));
 
   $('micBtn').addEventListener('click', () => {
+    window.Voice.unlockAudio();
     if (!inCall) return;
     if (!window.Voice.canListen) {
       banner('This browser cannot listen. Use Chrome or Edge, or type below in the demo panel.');
       return;
     }
-    // Interrupting: stop talking and listen straight away.
+    // ✕ while listening: finish now and send what was said.
+    if (window.Voice.isListening()) {
+      window.Voice.finishListening();
+      return;
+    }
+    // Otherwise (idle or the app is talking): stop talking and listen straight away.
     turnId++;
     window.Voice.stopSpeaking();
     listenTurn(turnId);
@@ -346,13 +380,97 @@
     $('chips').appendChild(b);
   }
 
+  // ---------------------------------------------------------------- speech engine
+  let sarvamEnabled = false;
+
+  function applyEngine() {
+    const want = $('engineSel').value;
+    const sarvamOk = sarvamEnabled && window.Voice.recorderSupported;
+    let engine = 'browser';
+    if (want === 'sarvam' || want === 'auto') engine = sarvamOk ? 'sarvam' : 'browser';
+    if (want === 'sarvam' && !sarvamOk) {
+      banner(sarvamEnabled ? 'This browser cannot record audio for Sarvam. Using browser speech recognition.' : 'Sarvam key not set on the server (SARVAM_API_KEY). Using browser speech recognition.');
+    }
+    window.Voice.engine = engine;
+    window.Voice.canListen = engine === 'sarvam' ? window.Voice.recorderSupported : window.Voice.browserCanListen;
+    $('engineStatus').textContent = engine === 'sarvam' ? 'Sarvam AI (saaras) — audio sent from our server' : 'Browser speech recognition (hi-IN)';
+  }
+
+  async function loadConfig() {
+    try {
+      const cfg = await call('GET', '/api/config');
+      sarvamEnabled = !!(cfg.sarvam && cfg.sarvam.enabled);
+      $('sarvamStatus').textContent = sarvamEnabled ? 'Ready (' + cfg.sarvam.model + ')' : 'Key not set — optional. Add SARVAM_API_KEY to use it.';
+    } catch (e) {
+      $('sarvamStatus').textContent = 'Could not check';
+    }
+    applyEngine();
+  }
+  $('engineSel').addEventListener('change', applyEngine);
+
+  // ---------------------------------------------------------------- microphone choice + test
+  async function fillMics() {
+    try {
+      const mics = await window.Voice.listMics();
+      const sel = $('micSel');
+      const keep = sel.value;
+      sel.innerHTML = '<option value="">System default</option>';
+      for (const m of mics) {
+        if (!m.id || m.id === 'default' || m.id === 'communications') continue;
+        const o = document.createElement('option');
+        o.value = m.id;
+        o.textContent = m.label;
+        sel.appendChild(o);
+      }
+      sel.value = keep;
+    } catch (e) { /* ignore */ }
+  }
+  $('micSel').addEventListener('change', (e) => { window.Voice.setMic(e.target.value); $('micTestMsg').textContent = ''; });
+  $('micTestBtn').addEventListener('click', async () => {
+    window.Voice.unlockAudio();
+    $('micTestMsg').textContent = 'Speak now…';
+    try {
+      const r = await window.Voice.testMic((rms) => { $('micTestBar').style.width = levelPct(rms) + '%'; }, 4000);
+      $('micTestMsg').textContent = r.rawFixed
+        ? 'Working (with the browser\'s noise processing turned off) — your voice is coming through.'
+        : r.hasSound ? 'Working — your voice is coming through.'
+          : 'No sound from this microphone, even with processing off. Try another one, or check Windows sound settings.';
+      fillMics();
+    } catch (err) {
+      $('micTestMsg').textContent = err && err.name === 'NotAllowedError' ? 'Microphone blocked — allow it in the address bar.' : 'Could not open this microphone (' + (err && err.name ? err.name : 'error') + ').';
+    }
+    $('micTestBar').style.width = '0%';
+  });
+  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', fillMics);
+  fillMics();
+
   // ---------------------------------------------------------------- start-up
   window.Voice.onInterim = (t) => { $('interim').textContent = t; };
+  window.Voice.onState = (st) => { if (st === 'transcribing') setMic('transcribing'); };
+  // Live microphone level under the mic button while recording for Sarvam.
+  const levelPct = (rms) => Math.min(100, Math.round(Math.sqrt(rms / 0.2) * 100));
+  window.Voice.onLevel = (rms) => {
+    $('levelWrap').hidden = false;
+    $('levelBar').style.width = levelPct(rms) + '%';
+    $('levelMsg').textContent = rms < 0.003 ? 'no sound from mic' : 'mic level';
+  };
+  window.Voice.onRecording = (url, info) => {
+    $('levelWrap').hidden = true;
+    $('lastRec').hidden = false;
+    $('lastRecAudio').src = url;
+    $('lastRecInfo').textContent = info.seconds.toFixed(1) + ' s · ' + info.kb + ' KB · ' + info.mime;
+    $('lastRecText').textContent = '…';
+  };
+  window.Voice.onSarvamResult = (d) => {
+    $('lastRecText').textContent = (d.text ? '“' + d.text + '”' : '(empty)') + (d.language ? ' · ' + d.language : '');
+  };
   window.Voice.init();
   $('srStatus').textContent = window.Voice.canListen
     ? 'Available (browser, Hindi hi-IN)'
     : 'Not available in this browser — use Chrome/Edge, or type below';
-  if (!window.Voice.canListen) banner('This browser cannot listen. Open in Chrome or Edge, or use “Type what the caller says” in the panel.');
+  loadConfig().then(() => {
+    if (!window.Voice.canListen) banner('This browser cannot listen. Open in Chrome or Edge, or use “Type what the caller says” in the panel.');
+  });
   const showVoice = () => { $('ttsStatus').textContent = window.Voice.canSpeak ? window.Voice.voiceName() : 'Not available — replies shown as text'; };
   showVoice();
   setTimeout(showVoice, 1200);

@@ -70,6 +70,8 @@ test('household data needs card + name check first', async () => {
 
   const list = await (await fetch(base + '/api/complaints?token=' + token)).json();
   assert.ok(list.complaints.some((x) => x.id === id));
+  const again = await (await post('/api/complaints', { token, scheme: 'ration', unit: 'kg', due: 35, received: 30, recordGiven: 35 })).json();
+  assert.equal(again.id, id);
 
   c = await post('/api/complaints', { token, scheme: 'lottery' });
   assert.equal(c.status, 400);
@@ -81,5 +83,21 @@ test('bad JSON is a 400, unknown API is a 404', async () => {
   let r = await fetch(base + '/api/verify-card', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{oops' });
   assert.equal(r.status, 400);
   r = await fetch(base + '/api/nothing');
+  assert.equal(r.status, 404);
+});
+
+test('speech endpoint says key not set when no Sarvam key', async () => {
+  const r = await fetch(base + '/api/stt', { method: 'POST', headers: { 'Content-Type': 'audio/webm' }, body: Buffer.from('abc') });
+  assert.equal(r.status, 503);
+  assert.equal((await r.json()).error, 'key_not_set');
+  const cfg = await (await fetch(base + '/api/config')).json();
+  assert.equal(cfg.sarvam.enabled, false);
+});
+
+test('officials summary and slip pages are served', async () => {
+  const s = await (await fetch(base + '/api/officials/summary')).json();
+  assert.ok(s.total >= 10);
+  for (const p of ['/officials.html', '/slip.html']) assert.equal((await fetch(base + p)).status, 200);
+  const r = await fetch(base + '/api/complaints/slip?id=2604&token=nope');
   assert.equal(r.status, 404);
 });

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Officials' view — Hisaab</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+  <style>
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 22px 28px 40px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+    .kpi { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+    .kpi .v { font-size: 30px; font-weight: 800; color: var(--brand); }
+    .kpi .l { font-size: 13px; color: var(--muted); }
+    .flag { display: inline-block; font-size: 12px; font-weight: 700; color: #fff; background: var(--gap); border-radius: 999px; padding: 2px 9px; margin-left: 6px; }
+    tr.flagged td { background: #fdf1f0; }
+    .bar { display: inline-block; height: 8px; background: var(--accent); border-radius: 4px; vertical-align: middle; margin-right: 6px; }
+    .two { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; }
+    .live { font-size: 12px; color: var(--muted); }
+    @media (max-width: 900px) { .kpis { grid-template-columns: 1fr 1fr; } .two { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">हि</span>
+      <div>
+        <h1>Hisaab · Officials' view</h1>
+        <p class="tagline">Complaints from Hisaab calls, grouped by ration shop. Caller names are never shown here.</p>
+      </div>
+    </div>
+    <div class="badges"><span class="badge" id="month">—</span><a class="badge link" href="/">← Caller app</a></div>
+  </header>
+
+  <div class="wrap">
+    <div class="kpis">
+      <div class="kpi"><div class="v" id="kTotal">—</div><div class="l">Complaints this month</div></div>
+      <div class="kpi"><div class="v" id="kOpen">—</div><div class="l">Still open</div></div>
+      <div class="kpi"><div class="v" id="kKg">—</div><div class="l">kg of ration reported short</div></div>
+      <div class="kpi"><div class="v" id="kFlag">—</div><div class="l">Shops with a repeat pattern</div></div>
+    </div>
+
+    <div class="two">
+      <div class="card">
+        <h2>Ration shops <small>(flagged at 3 or more short-ration complaints)</small></h2>
+        <table>
+          <thead><tr><th>Shop</th><th>Short-ration complaints</th><th>kg short</th><th>All complaints</th><th>Open</th></tr></thead>
+          <tbody id="shops"></tbody>
+        </table>
+        <p class="rule">A shop where the records say full ration was given but several families report less is where an inspection is most likely to find diversion.</p>
+      </div>
+      <div class="card">
+        <h2>Latest complaints <span class="live" id="updated"></span></h2>
+        <table>
+          <thead><tr><th>No.</th><th>Card</th><th>Scheme</th><th>Gap</th><th>Status</th></tr></thead>
+          <tbody id="recent"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="foot">Prototype with sample data. In a real deployment this page sits behind an official login. It refreshes every 5 seconds, so a complaint filed in a call appears here straight away.</p>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+    const $ = (id) => document.getElementById(id);
+    const SCHEME = { ration: 'Ration', pension: 'Pension', pmkisan: 'PM Kisan', mgnrega: 'MGNREGA' };
+    const td = (text, cls) => { const d = document.createElement('td'); d.textContent = text; if (cls) d.className = cls; return d; };
+    const gapText = (c) => {
+      if (c.due === null || c.received === null) return '—';
+      const g = c.due - c.received;
+      return c.unit === 'kg' ? g + ' kg' : '₹' + g;
+    };
+    async function load() {
+      try {
+        const r = await fetch('/api/officials/summary');
+        const d = await r.json();
+        $('month').textContent = d.month.en;
+        $('kTotal').textContent = d.total;
+        $('kOpen').textContent = d.shops.reduce((a, s) => a + s.open, 0);
+        $('kKg').textContent = d.shops.reduce((a, s) => a + s.kgShort, 0);
+        $('kFlag').textContent = d.shops.filter((s) => s.flag).length;
+        const maxShort = Math.max(1, ...d.shops.map((s) => s.rationShort));
+        const sb = $('shops');
+        sb.innerHTML = '';
+        for (const s of d.shops) {
+          const tr = document.createElement('tr');
+          if (s.flag) tr.className = 'flagged';
+          const name = td(s.name.en);
+          if (s.flag) { const f = document.createElement('span'); f.className = 'flag'; f.textContent = 'Inspect'; name.appendChild(f); }
+          tr.appendChild(name);
+          const shortCell = document.createElement('td');
+          const bar = document.createElement('span'); bar.className = 'bar'; bar.style.width = Math.round(80 * s.rationShort / maxShort) + 'px';
+          shortCell.append(bar, document.createTextNode(String(s.rationShort)));
+          tr.appendChild(shortCell);
+          tr.append(td(s.kgShort + ' kg'), td(String(s.total)), td(String(s.open)));
+          sb.appendChild(tr);
+        }
+        const rb = $('recent');
+        rb.innerHTML = '';
+        for (const c of d.recent) {
+          const tr = document.createElement('tr');
+          tr.append(td(c.id, 'mono'), td(c.card, 'mono'), td(SCHEME[c.scheme] || c.scheme), td(gapText(c), 'gap'), td(c.status.en));
+          rb.appendChild(tr);
+        }
+        $('updated').textContent = '· updated ' + new Date().toLocaleTimeString('en-IN');
+      } catch (e) {
+        $('updated').textContent = '· could not refresh';
+      }
+    }
+    load();
+    setInterval(load, 5000);
+  })();
+  </script>
+</body>
+</html>

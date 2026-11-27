@@ -8,6 +8,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { createStore } = require('./src/store');
+const sarvam = require('./src/sarvam');
 
 // Optional .env support (never required). Values already in the environment win.
 (function loadEnv() {
@@ -39,6 +40,24 @@ function sendJson(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
   res.end(body);
+}
+
+function readRaw(req, limit) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) {
+        reject(new Error('too_large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
 }
 
 function readBody(req) {
@@ -94,6 +113,17 @@ function createServer(store) {
 
   async function handleApi(req, res, url) {
     const route = req.method + ' ' + url.pathname;
+    if (route === 'POST /api/stt') {
+      // Optional Sarvam speech-to-text. Without a key, the browser handles speech.
+      if (!sarvam.config().enabled) return sendJson(res, 503, { error: 'key_not_set', message: 'SARVAM_API_KEY is not set. Using browser speech recognition instead.' });
+      const audio = await readRaw(req, sarvam.MAX_AUDIO_BYTES);
+      try {
+        const r = await sarvam.transcribe(audio, req.headers['content-type'], db);
+        return sendJson(res, 200, Object.assign({ engine: 'sarvam' }, r));
+      } catch (e) {
+        return sendJson(res, e.status || 502, { error: e.message, detail: e.detail });
+      }
+    }
     const body = req.method === 'POST' ? await readBody(req) : {};
     switch (route) {
       case 'GET /api/health':
@@ -101,9 +131,9 @@ function createServer(store) {
       case 'GET /api/config':
         return sendJson(res, 200, {
           appName: 'Hisaab',
-          speech: 'browser',
           keysRequired: false,
-          note: 'Uses the browser\'s built-in speech recognition and voice. No API keys needed.'
+          sarvam: { enabled: sarvam.config().enabled, model: sarvam.config().model },
+          note: 'Works with no keys using the browser\'s speech recognition. Set SARVAM_API_KEY to use Sarvam speech recognition.'
         });
       case 'GET /api/demo/callers':
         return sendJson(res, 200, { callers: db.demoCallers() });
@@ -121,6 +151,12 @@ function createServer(store) {
         if (r.error) return sendJson(res, 400, r);
         return sendJson(res, 201, r);
       }
+      case 'GET /api/complaints/slip': {
+        const c = db.getComplaint(url.searchParams.get('token'), url.searchParams.get('id'));
+        return c ? sendJson(res, 200, c) : sendJson(res, 404, { error: 'not_found' });
+      }
+      case 'GET /api/officials/summary':
+        return sendJson(res, 200, db.officialsSummary());
       case 'GET /api/complaints': {
         const list = db.listComplaints(url.searchParams.get('token'));
         return list ? sendJson(res, 200, { complaints: list }) : sendJson(res, 401, { error: 'not_verified' });
@@ -137,7 +173,7 @@ function createServer(store) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed' });
       return serveStatic(req, res, url.pathname);
     } catch (e) {
-      const status = e.message === 'bad_json' || e.message === 'too_large' ? 400 : 500;
+      const status = e.message === 'too_large' ? 413 : e.message === 'bad_json' ? 400 : 500;
       if (!res.headersSent) sendJson(res, status, { error: e.message || 'server_error' });
     }
   });
