@@ -1,0 +1,156 @@
+'use strict';
+/*
+ * Hisaab server — zero dependencies, plain Node.js.
+ * Serves the web app from /public and a small JSON API backed by mock data.
+ * Starts without any .env file and without any API keys.
+ */
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { createStore } = require('./src/store');
+
+// Optional .env support (never required). Values already in the environment win.
+(function loadEnv() {
+  const envPath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envPath)) return;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+})();
+
+const PORT = parseInt(process.env.PORT || '3000', 10);
+const HOST = process.env.HOST || '0.0.0.0';
+const PUBLIC_DIR = path.join(__dirname, 'public');
+const MAX_BODY = 16 * 1024;
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
+};
+
+function sendJson(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, { 'Content-Type': MIME['.json'], 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error('too_large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (!chunks.length) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch (e) {
+        reject(new Error('bad_json'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function serveStatic(req, res, pathname) {
+  let rel = decodeURIComponent(pathname);
+  if (rel === '/') rel = '/index.html';
+  const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
+  if (!filePath.startsWith(PUBLIC_DIR + path.sep)) {
+    res.writeHead(403);
+    res.end('Forbidden');
+    return;
+  }
+  fs.stat(filePath, (err, st) => {
+    if (err || !st.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not found');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': MIME[path.extname(filePath).toLowerCase()] || 'application/octet-stream',
+      'Cache-Control': 'no-cache'
+    });
+    fs.createReadStream(filePath).pipe(res);
+  });
+}
+
+function createServer(store) {
+  const db = store || createStore();
+
+  async function handleApi(req, res, url) {
+    const route = req.method + ' ' + url.pathname;
+    const body = req.method === 'POST' ? await readBody(req) : {};
+    switch (route) {
+      case 'GET /api/health':
+        return sendJson(res, 200, { ok: true });
+      case 'GET /api/config':
+        return sendJson(res, 200, {
+          appName: 'Hisaab',
+          speech: 'browser',
+          keysRequired: false,
+          note: 'Uses the browser\'s built-in speech recognition and voice. No API keys needed.'
+        });
+      case 'GET /api/demo/callers':
+        return sendJson(res, 200, { callers: db.demoCallers() });
+      case 'POST /api/verify-card':
+        return sendJson(res, 200, db.verifyCard(body.card));
+      case 'POST /api/verify-name':
+        return sendJson(res, 200, db.verifyName(body.card, body.name));
+      case 'GET /api/household': {
+        const h = db.getHousehold(url.searchParams.get('token'));
+        return h ? sendJson(res, 200, h) : sendJson(res, 401, { error: 'not_verified' });
+      }
+      case 'POST /api/complaints': {
+        const r = db.fileComplaint(body.token, body);
+        if (r.error === 'not_verified') return sendJson(res, 401, r);
+        if (r.error) return sendJson(res, 400, r);
+        return sendJson(res, 201, r);
+      }
+      case 'GET /api/complaints': {
+        const list = db.listComplaints(url.searchParams.get('token'));
+        return list ? sendJson(res, 200, { complaints: list }) : sendJson(res, 401, { error: 'not_verified' });
+      }
+      default:
+        return sendJson(res, 404, { error: 'not_found' });
+    }
+  }
+
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url, 'http://localhost');
+    try {
+      if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'method_not_allowed' });
+      return serveStatic(req, res, url.pathname);
+    } catch (e) {
+      const status = e.message === 'bad_json' || e.message === 'too_large' ? 400 : 500;
+      if (!res.headersSent) sendJson(res, status, { error: e.message || 'server_error' });
+    }
+  });
+}
+
+if (require.main === module) {
+  const server = createServer();
+  server.listen(PORT, HOST, () => {
+    console.log(`Hisaab is running on http://localhost:${PORT}`);
+  });
+  const stop = () => server.close(() => process.exit(0));
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}
+
+module.exports = { createServer };

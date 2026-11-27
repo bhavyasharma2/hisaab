@@ -1,0 +1,42 @@
+{
+  "_note": "Mock data for the prototype. Shaped like the fields on state PDS, NSAP, PM-KISAN and NREGA portals. Not real people.",
+  "month": { "hi": "नवंबर 2026", "en": "November 2026" },
+  "households": [
+    {
+      "card": "4729153068",
+      "head": { "hi": "कमला देवी", "en": "Kamla Devi" },
+      "village": { "hi": "कालवाड़, जयपुर", "en": "Kalwar, Jaipur" },
+      "schemes": {
+        "ration": { "enrolled": true, "category": "AAY", "due": 35, "given": 35 },
+        "pension": { "enrolled": true, "type": { "hi": "विधवा", "en": "Widow" }, "amount": 1000, "dueDay": 5, "credited": false, "creditedDay": null },
+        "pmkisan": { "enrolled": false },
+        "mgnrega": { "enrolled": true, "days": 10, "due": 2810, "paid": 2810 }
+      }
+    },
+    {
+      "card": "6183027451",
+      "head": { "hi": "रमेश मीणा", "en": "Ramesh Meena" },
+      "village": { "hi": "बस्सी, जयपुर", "en": "Bassi, Jaipur" },
+      "schemes": {
+        "ration": { "enrolled": true, "category": "PHH", "due": 25, "given": 25 },
+        "pension": { "enrolled": true, "type": { "hi": "वृद्धावस्था", "en": "Old age" }, "amount": 1150, "dueDay": 5, "credited": true, "creditedDay": 6 },
+        "pmkisan": { "enrolled": true, "instalment": 23, "amount": 2000, "status": "credited", "date": { "hi": "20 जून", "en": "20 June" } },
+        "mgnrega": { "enrolled": true, "days": 15, "due": 4215, "paid": 2810 }
+      }
+    },
+    {
+      "card": "3056718294",
+      "head": { "hi": "फातिमा बानो", "en": "Fatima Bano" },
+      "village": { "hi": "चाकसू, जयपुर", "en": "Chaksu, Jaipur" },
+      "schemes": {
+        "ration": { "enrolled": true, "category": "PHH", "due": 20, "given": 15 },
+        "pension": { "enrolled": false },
+        "pmkisan": { "enrolled": true, "instalment": 24, "amount": 2000, "status": "held", "reason": { "hi": "ई-केवाईसी बाकी है", "en": "e-KYC is pending" } },
+        "mgnrega": { "enrolled": false }
+      }
+    }
+  ],
+  "complaints": [
+    { "id": "3917", "card": "6183027451", "scheme": "mgnrega", "status": { "hi": "जांच चल रही है, ब्लॉक कार्यालय को भेजी गई", "en": "Under review, sent to the block office" } }
+  ]
+}

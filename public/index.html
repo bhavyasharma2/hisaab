@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hisaab — check your welfare benefits by voice</title>
+  <meta name="description" content="A voice-first tool that lets families check, in their own dialect, whether they received everything they were owed under welfare schemes.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">हि</span>
+      <div>
+        <h1>Hisaab</h1>
+        <p class="tagline">Check what your family was owed under welfare schemes — just by asking.</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span class="badge">Voice-first</span>
+      <span class="badge">Hindi · Marwari · Bhojpuri · English</span>
+      <span class="badge ok">No API keys</span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" hidden></div>
+
+  <main class="layout">
+    <!-- ============ Caller's phone ============ -->
+    <section class="phone-wrap" aria-label="Caller's phone">
+      <div class="phone">
+        <div class="phone-top">
+          <span id="callStatus">Hisaab helpline</span>
+          <span id="callTimer" class="timer">00:00</span>
+        </div>
+
+        <div id="idleScreen" class="idle-screen">
+          <div class="idle-icon" aria-hidden="true">📞</div>
+          <p class="idle-hi">हिसाब हेल्पलाइन</p>
+          <p class="idle-en">Ask about ration, pension, PM Kisan and MGNREGA — in your own language.</p>
+          <button id="startBtn" class="call-btn" type="button">कॉल करें · Start call</button>
+          <p class="hint">Works best in Chrome or Edge. Allow the microphone when asked.</p>
+        </div>
+
+        <div id="callScreen" class="call-screen" hidden>
+          <div id="chat" class="chat" aria-live="polite"></div>
+          <div id="interim" class="interim"></div>
+
+          <div id="keypad" class="keypad" hidden>
+            <div id="keypadDisplay" class="keypad-display" aria-live="polite"></div>
+            <div class="keys">
+              <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+              <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+              <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+              <button type="button" data-k="del" aria-label="Delete">⌫</button><button type="button" data-k="0">0</button><button type="button" data-k="ok" class="ok" aria-label="Done">✓</button>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button id="micBtn" class="mic" type="button" aria-label="Speak">
+              <span class="mic-icon" aria-hidden="true">🎙️</span>
+            </button>
+            <span id="micLabel" class="mic-label">Tap to speak</span>
+            <button id="endBtn" class="end-btn" type="button" aria-label="End call">✕</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ Judge / demo panel ============ -->
+    <section class="panel" aria-label="Demo panel">
+      <div class="card">
+        <h2>Try it</h2>
+        <ol class="steps">
+          <li>Press <b>Start call</b> and say: <i>“इस महीने घर में क्या-क्या आना था?”</i></li>
+          <li>Say a test card number below, digit by digit. Say <i>“हाँ”</i> when it is read back.</li>
+          <li>Say the head of family's name. Then try <i>“मुझे सिर्फ़ 30 किलो मिला”</i>.</li>
+        </ol>
+        <table class="callers">
+          <thead><tr><th>Test card number</th><th>Head of family</th><th>What to try</th></tr></thead>
+          <tbody id="callers"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Settings</h2>
+        <label class="toggle"><input id="noiseToggle" type="checkbox"> Play market background noise</label>
+        <label class="toggle"><input id="autoListen" type="checkbox" checked> Hands-free (listen automatically after each reply)</label>
+        <label class="toggle"><input id="showEn" type="checkbox" checked> Show English subtitles</label>
+        <dl class="status">
+          <dt>Speech recognition</dt><dd id="srStatus">checking…</dd>
+          <dt>Voice</dt><dd id="ttsStatus">checking…</dd>
+          <dt>API keys</dt><dd>None needed — speech runs in the browser</dd>
+        </dl>
+      </div>
+
+      <div class="card">
+        <h2>What the system understood</h2>
+        <dl class="live">
+          <dt>Heard</dt><dd id="dHeard">—</dd>
+          <dt>Confidence</dt><dd><span class="meter"><span id="dConfBar"></span></span> <span id="dConf">—</span></dd>
+          <dt>Language</dt><dd id="dLang">—</dd>
+          <dt>Dialect words mapped</dt><dd id="dDialect">—</dd>
+          <dt>Intent</dt><dd id="dIntent">—</dd>
+          <dt>Schemes</dt><dd id="dSchemes">—</dd>
+          <dt>Amount</dt><dd id="dQty">—</dd>
+          <dt>Step</dt><dd id="dState">—</dd>
+        </dl>
+        <p class="rule">Rule: card numbers, amounts and names are always read back. Anything below 75% confidence is asked again instead of guessed.</p>
+      </div>
+
+      <div class="card">
+        <h2>Household records <small>(shown only after card + name check)</small></h2>
+        <div id="records" class="records muted">Not verified yet.</div>
+      </div>
+
+      <div class="card">
+        <h2>No microphone? Type what the caller says</h2>
+        <form id="simForm" class="sim">
+          <input id="simText" type="text" placeholder="e.g. मेरी पेंशन आई कि नहीं" autocomplete="off" aria-label="What the caller says">
+          <label class="conf">Confidence <input id="simConf" type="range" min="0" max="100" value="90"> <span id="simConfVal">0.90</span></label>
+          <button type="submit">Send</button>
+        </form>
+        <div class="chips" id="chips"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">Prototype with sample data. Hisaab never acts on an uncertain number — it asks instead of guessing.</footer>
+
+  <script src="/js/nlu.js"></script>
+  <script src="/js/dialog.js"></script>
+  <script src="/js/voice.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>

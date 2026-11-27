@@ -1,0 +1,11 @@
+services:
+  hisaab:
+    build: .
+    image: hisaab:latest
+    container_name: hisaab
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - HOST=0.0.0.0
+    restart: unless-stopped
