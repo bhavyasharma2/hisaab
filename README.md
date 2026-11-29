@@ -4,6 +4,9 @@
 
 India Runs on Voice hackathon · Round 2 · Theme: Public infrastructure and civic services · Rajasthan
 
+- **Demo video:** https://youtu.be/PfFMEH_28_o
+- **Live link:** https://hisaab-kll9.onrender.com (open in Chrome and allow the microphone; the free server may take up to a minute to wake up on the first visit)
+
 ---
 
 ## Run it (one command)
