@@ -88,7 +88,7 @@ test('a repeat complaint for the same scheme and month is not double-counted', (
 test('sarvam: no yes/no hint words; keyterms can be switched off', async () => {
   const terms = sarvam.baseKeyterms(createStore());
   assert.ok(!terms.includes('हाँ') && !terms.includes('नहीं'));
-  assert.equal(sarvam.config().mode, 'transcribe');
+  assert.equal(sarvam.config().mode, 'codemix');
   process.env.SARVAM_API_KEY = 'k';
   process.env.SARVAM_KEYTERMS = 'off';
   const realFetch = global.fetch;

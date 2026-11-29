@@ -23,7 +23,7 @@ const sarvam = require('./src/sarvam');
 const PORT = parseInt(process.env.PORT || '3000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 const PUBLIC_DIR = path.join(__dirname, 'public');
-const MAX_BODY = 16 * 1024;
+const MAX_BODY = 32 * 1024;
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -118,7 +118,7 @@ function createServer(store) {
       if (!sarvam.config().enabled) return sendJson(res, 503, { error: 'key_not_set', message: 'SARVAM_API_KEY is not set. Using browser speech recognition instead.' });
       const audio = await readRaw(req, sarvam.MAX_AUDIO_BYTES);
       try {
-        const r = await sarvam.transcribe(audio, req.headers['content-type'], db);
+        const r = await sarvam.transcribe(audio, req.headers['content-type'], db, url.searchParams.get('lang'));
         return sendJson(res, 200, Object.assign({ engine: 'sarvam' }, r));
       } catch (e) {
         return sendJson(res, e.status || 502, { error: e.message, detail: e.detail });
@@ -150,6 +150,17 @@ function createServer(store) {
         if (r.error === 'not_verified') return sendJson(res, 401, r);
         if (r.error) return sendJson(res, 400, r);
         return sendJson(res, 201, r);
+      }
+      case 'POST /api/translate':
+      case 'POST /api/tts': {
+        try {
+          const r = route === 'POST /api/translate'
+            ? await sarvam.translate(body.text, body.source, body.target)
+            : await sarvam.speak(body.text, body.lang);
+          return sendJson(res, 200, r);
+        } catch (e) {
+          return sendJson(res, e.status || 502, { error: e.message, detail: e.detail });
+        }
       }
       case 'GET /api/complaints/slip': {
         const c = db.getComplaint(url.searchParams.get('token'), url.searchParams.get('id'));

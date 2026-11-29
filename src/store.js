@@ -59,7 +59,7 @@ function createStore(dataFile) {
     const card = cardForToken(token);
     if (!card) return null;
     const h = households.get(card);
-    return { card: h.card, head: h.head, village: h.village, month: data.month, schemes: h.schemes };
+    return { card: h.card, head: h.head, village: h.village, state: h.state || 'RJ', month: data.month, schemes: h.schemes };
   }
 
   function newComplaintId() {
@@ -119,6 +119,7 @@ function createStore(dataFile) {
       card: maskCard(card),
       head: h.head,
       village: h.village,
+      state: h.state || 'RJ',
       shopName: c.shop && shops.has(c.shop) ? shops.get(c.shop).name : null
     });
   }

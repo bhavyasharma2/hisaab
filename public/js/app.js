@@ -35,6 +35,7 @@
   // ---------------------------------------------------------------- state
   const conv = new window.Dialog.Conversation(api);
   let turnId = 0;
+  let manualStop = false;
   let inCall = false;
   let timerHandle = null;
   let callStart = 0;
@@ -54,17 +55,17 @@
     c.scrollTop = c.scrollHeight;
   }
 
-  function addBot(lines, lang) {
-    for (const line of lines) {
+  function addBot(lines, lang, shown) {
+    lines.forEach((line, i) => {
       const b = el('div', 'bubble bot');
-      b.appendChild(el('div', 'main', lang === 'en' ? line.en : line.hi));
+      b.appendChild(el('div', 'main', shown ? shown[i] : (lang === 'en' ? line.en : line.hi)));
       if (lang !== 'en') {
         const sub = el('div', 'sub', line.en);
         if (!$('showEn').checked) sub.hidden = true;
         b.appendChild(sub);
       }
       $('chat').appendChild(b);
-    }
+    });
     scrollChat();
   }
 
@@ -79,8 +80,16 @@
     scrollChat();
   }
 
+  /** Icon + label button; the label is hidden in the small phone view by CSS. */
+  function setBtn(btn, icon, label) {
+    btn.innerHTML = '';
+    btn.appendChild(document.createTextNode(icon + ' '));
+    btn.appendChild(el('span', 'lbl', label));
+    btn.title = label;
+  }
+
   function addSlipLink(slip) {
-    const a = el('a', 'slip-link', '📄 शिकायत पर्ची देखें / प्रिंट करें · Complaint slip');
+    const a = el('a', 'slip-link', '📄 ' + window.I18N.t(uiLang, 'slip'));
     a.href = '/slip.html?id=' + encodeURIComponent(slip.id) + '&token=' + encodeURIComponent(slip.token);
     a.target = '_blank';
     a.rel = 'noopener';
@@ -95,13 +104,9 @@
     // While listening the mic button becomes ✕: press it when done speaking.
     btn.querySelector('.mic-icon').textContent = state === 'listening' ? '✕' : '🎙️';
     btn.setAttribute('aria-label', state === 'listening' ? 'Done speaking' : 'Speak');
-    $('micLabel').textContent = {
-      listening: 'बोलिए… बोल चुके हों तो ✕ दबाएँ · Speak, then press ✕ when done',
-      speaking: 'Speaking — tap to interrupt',
-      thinking: 'Checking…',
-      transcribing: 'Sarvam is transcribing…',
-      idle: 'Tap to speak / बोलने के लिए दबाएँ'
-    }[state] || '';
+    const key = { listening: 'listening', speaking: 'speaking', thinking: 'thinking', transcribing: 'transcribing', translating: 'translating', idle: 'idle' }[state];
+    $('micLabel').textContent = key ? window.I18N.t(uiLang, key) : '';
+    micState = state;
   }
 
   function showKeypad(show) {
@@ -125,7 +130,7 @@
   const SCHEME_LABEL = { ration: 'Ration (PDS)', pension: 'Pension', pmkisan: 'PM Kisan', mgnrega: 'MGNREGA' };
 
   function renderDebug(d) {
-    if (!d) return;
+    if (!d || !$('dHeard')) return; // the debug panel is optional
     if (d.text !== undefined) $('dHeard').textContent = d.text || '(nothing)';
     if (d.event === 'keypad') $('dHeard').textContent = 'keypad: ' + d.keypad;
     const c = typeof d.confidence === 'number' ? d.confidence : null;
@@ -139,6 +144,7 @@
     if (d.quantity !== undefined) $('dQty').textContent = d.quantity ? d.quantity.value + ' ' + (d.quantity.unit || '') + (d.quantity.shortfall ? ' (short by)' : '') : '—';
   }
 
+  const STATE_NAME = { RJ: 'Rajasthan', TN: 'Tamil Nadu', UP: 'Uttar Pradesh', MP: 'Madhya Pradesh', AP: 'Andhra Pradesh' };
   function renderRecords() {
     const h = conv.household;
     const box = $('records');
@@ -149,7 +155,8 @@
       return;
     }
     box.className = 'records';
-    box.appendChild(el('p', 'who', h.head.en + ' · card ' + h.card + ' · ' + h.village.en + ' · ' + h.month.en));
+    box.appendChild(el('p', 'who', h.head.en + ' · card ' + h.card + ' · ' + h.village.en + ' · ' + (STATE_NAME[h.state] || 'Rajasthan') + ' · ' + h.month.en));
+    if (h.state && $('stateSel').value !== h.state) $('stateSel').value = h.state;
     const t = el('table');
     const head = el('tr');
     ['Scheme', 'Due', 'Records show', 'Gap'].forEach((x) => head.appendChild(el('th', '', x)));
@@ -185,9 +192,13 @@
   }
 
   const TRY = {
-    '4729153068': 'Records say 35 kg given — say you got 30',
-    '6183027451': 'MGNREGA wages pending; ask complaint status',
-    '3056718294': 'PM Kisan on hold; ration short in records'
+    '4729153068': 'Hindi. Records say 35 kg given: say “मुझे सिर्फ़ 30 किलो मिला”. Ask “विधवा पेंशन क्यों नहीं आई?”',
+    '6183027451': 'Hindi. MGNREGA wages pending; ask “मेरी शिकायत का क्या हुआ?”',
+    '3056718294': 'English, Tamil Nadu. “I was given 15 kg but 20 kg was due.” Ask “why is my PM Kisan on hold?” Helplines come out as Tamil Nadu\'s.',
+    '7340968215': 'Hinglish. MGNREGA not paid at all: “narega ki majdoori nahi mili”',
+    '8251603947': 'Everything arrived — try “sab mila” or ask “pension kab aayi?”',
+    '9163720584': 'English. All fine: “did my PM Kisan come?”, then “thank you”',
+    '2478135096': 'Marwari. “म्हारी पेंशन कोनी आई” or “pension kyun nahi aayi?” — PM Kisan held: bank not linked'
   };
 
   async function loadCallers() {
@@ -195,15 +206,60 @@
       const r = await call('GET', '/api/demo/callers');
       const tb = $('callers');
       tb.innerHTML = '';
-      for (const c of r.callers) {
-        const tr = el('tr');
+      r.callers.forEach((c, i) => {
+        const tr = el('tr', i >= 3 ? 'extra' : '');
         tr.appendChild(el('td', 'mono', window.NLU.groupDigits(c.card)));
         tr.appendChild(el('td', '', c.head.hi + ' (' + c.head.en + ')'));
         tr.appendChild(el('td', 'muted', TRY[c.card] || ''));
         tb.appendChild(tr);
-      }
+      });
+      $('moreCallers').textContent = 'Show all ' + r.callers.length + ' test families ▾';
+      $('moreCallers').hidden = r.callers.length <= 3;
     } catch (e) {
       banner('Could not load test callers: ' + e.message);
+    }
+  }
+
+  // ---------------------------------------------------------------- caller language
+  let uiLang = 'hi';
+  let micState = 'idle';
+
+  /** Is the conversation going through translation right now? */
+  function pivotActive() {
+    return window.I18N.needsPivot(uiLang) && sarvamEnabled;
+  }
+
+  async function translate(text, source, target) {
+    const r = await call('POST', '/api/translate', { text, source, target });
+    return r && typeof r.text === 'string' ? r.text : text;
+  }
+
+  /** Translate the engine's Hindi lines into the caller's language, one per line. */
+  async function translateLines(lines, bcp) {
+    const hindi = lines.map((l) => l.hi);
+    let out = (await translate(hindi.join('\n'), 'hi-IN', bcp)).split('\n').map((x) => x.trim()).filter(Boolean);
+    if (out.length !== hindi.length) out = await Promise.all(hindi.map((h) => translate(h, 'hi-IN', bcp)));
+    return out.map((t, i) => window.I18N.restoreDigits(hindi[i], t));
+  }
+
+  function applyLanguage() {
+    const L = window.I18N;
+    $('idleHi').textContent = L.t(uiLang, 'helpline', false);
+    $('idleEn').textContent = L.t(uiLang, 'desc', false);
+    $('startBtn').textContent = L.t(uiLang, 'start');
+    $('endBtn').textContent = L.t(uiLang, 'end');
+    setBtn($('expandBtn'), document.body.classList.contains('expanded') ? '⤡' : '⤢', document.body.classList.contains('expanded') ? L.t(uiLang, 'exitTablet', false) : L.t(uiLang, 'tablet', false));
+    $('callStatus').textContent = inCall ? L.t(uiLang, 'onCall', false) + ' · Hisaab' : L.t(uiLang, 'helpline', false);
+    document.documentElement.lang = uiLang;
+    setMic(micState);
+    // Speech recognition language for each engine.
+    const bcp = L.get(uiLang).bcp;
+    window.Voice.sttLang = pivotActive() || uiLang === 'en' ? bcp : 'hi-IN';
+    window.Voice.lang = uiLang === 'en' ? 'en-IN' : 'hi-IN';
+    if (L.needsPivot(uiLang) && !sarvamEnabled) {
+      banner(L.get(uiLang).name + ': screen labels are translated, but speaking and hearing this language needs the Sarvam key on the server (SARVAM_API_KEY). The conversation continues in Hindi.');
+    } else if (L.needsPivot(uiLang)) {
+      banner(null);
     }
   }
 
@@ -216,15 +272,30 @@
     const r = await conv.handle(ev);
     if (my !== turnId) return;
     renderDebug(r.debug);
-    $('dState').textContent = r.state.replace(/_/g, ' ');
+    if ($('dState')) $('dState').textContent = r.state.replace(/_/g, ' ');
     renderRecords();
-    addBot(r.say, r.lang);
+    const speakLang = uiLang === 'en' ? 'en' : r.lang;
+    let shown = null;
+    if (pivotActive() && r.say.length) {
+      setMic('translating');
+      try {
+        shown = await translateLines(r.say, window.I18N.get(uiLang).bcp);
+      } catch (e) {
+        banner('Translation failed (' + e.message + '). Showing Hindi for this reply.');
+      }
+      if (my !== turnId) return;
+    }
+    addBot(r.say, speakLang, shown);
     if (r.slip) addSlipLink(r.slip);
     showKeypad(r.expect === 'keypad');
     setMic('speaking');
-    for (const line of r.say) {
-      if (my !== turnId) return;
-      await window.Voice.speak(r.lang === 'en' ? line.en : line.hi, r.lang, !!r.slow);
+    if (shown) {
+      await speakTranslated(shown.join(' '), window.I18N.get(uiLang).bcp, my);
+    } else {
+      for (const line of r.say) {
+        if (my !== turnId) return;
+        await window.Voice.speak(speakLang === 'en' ? line.en : line.hi, speakLang, !!r.slow);
+      }
     }
     if (my !== turnId) return;
     if (r.expect === 'end') {
@@ -232,10 +303,24 @@
       return;
     }
     setMic('idle');
+    // When the keypad is offered, wait for the caller to type (or tap the mic) instead of listening again.
+    if (r.expect === 'keypad') return;
     if ($('autoListen').checked && window.Voice.canListen) listenTurn(my);
   }
 
+  /** Speak a translated reply: Sarvam's voice first, then a browser voice for that language. */
+  async function speakTranslated(text, bcp, my) {
+    try {
+      const r = await call('POST', '/api/tts', { text, lang: bcp });
+      if (my !== turnId) return;
+      if (r && r.audio) return window.Voice.playAudio(r.audio, r.mime);
+    } catch (e) { /* fall through to the browser voice */ }
+    if (my !== turnId) return;
+    if (window.Voice.hasVoiceFor(bcp)) return window.Voice.speak(text, bcp, false);
+  }
+
   async function listenTurn(my) {
+    manualStop = false;
     setMic('listening');
     $('interim').textContent = '';
     const res = await window.Voice.listen();
@@ -243,6 +328,13 @@
     if (my !== turnId || !inCall) return;
     $('interim').textContent = '';
     if (res.aborted) return;
+    const stoppedByHand = manualStop;
+    manualStop = false;
+    // The caller pressed ✕ without saying anything: just stop, don't nag or restart.
+    if (stoppedByHand && (res.silence || res.nosound || (typeof res.text === 'string' && !res.text.trim()))) {
+      setMic('idle');
+      return;
+    }
     if (res.error) {
       setMic('idle');
       if (res.error === 'not-allowed' || res.error === 'service-not-allowed') {
@@ -267,7 +359,17 @@
       return process({ type: 'utterance', text: '', confidence: 0 });
     }
     if (res.silence) return process({ type: 'silence' });
-    addUser(res.text, res.confidence, res.engine === 'sarvam' ? 'voice · Sarvam' : 'voice · browser');
+    const via = res.engine === 'sarvam' ? 'voice · Sarvam' : 'voice · browser';
+    if (pivotActive() && /\p{L}/u.test(res.text)) {
+      // Caller spoke Bengali/Tamil/etc.: translate to Hindi for the engine.
+      setMic('translating');
+      let hindi = res.text;
+      try { hindi = await translate(res.text, window.I18N.get(uiLang).bcp, 'hi-IN'); } catch (e) { /* use as-is */ }
+      if (my !== turnId || !inCall) return;
+      addUser(res.text, res.confidence, via + ' · हिन्दी: ' + hindi);
+      return process({ type: 'utterance', text: hindi, confidence: res.confidence });
+    }
+    addUser(res.text, res.confidence, via);
     return process({ type: 'utterance', text: res.text, confidence: res.confidence });
   }
 
@@ -278,10 +380,11 @@
     $('idleScreen').hidden = true;
     $('callScreen').hidden = false;
     $('chat').innerHTML = '';
-    $('callStatus').textContent = 'On call · Hisaab';
+    $('callStatus').textContent = window.I18N.t(uiLang, 'onCall', false) + ' · Hisaab';
     banner(null);
     startTimer();
     renderRecords();
+    if (!window.Voice.canListen) setTyping(true);
     await process({ type: 'start' });
   }
 
@@ -291,7 +394,7 @@
     window.Voice.stopListening();
     if (byUser) window.Voice.stopSpeaking();
     clearInterval(timerHandle);
-    $('callStatus').textContent = 'Call ended';
+    $('callStatus').textContent = window.I18N.t(uiLang, 'ended', false);
     setMic('idle');
     showKeypad(false);
     setTimeout(() => {
@@ -299,7 +402,7 @@
       $('callScreen').hidden = true;
       $('idleScreen').hidden = false;
       $('callTimer').textContent = '00:00';
-      $('callStatus').textContent = 'Hisaab helpline';
+      $('callStatus').textContent = window.I18N.t(uiLang, 'helpline', false);
     }, byUser ? 300 : 2500);
   }
 
@@ -316,6 +419,7 @@
     }
     // ✕ while listening: finish now and send what was said.
     if (window.Voice.isListening()) {
+      manualStop = true;
       window.Voice.finishListening();
       return;
     }
@@ -328,6 +432,8 @@
   $('keypad').addEventListener('click', (e) => {
     const k = e.target && e.target.getAttribute('data-k');
     if (!k) return;
+    // Typing on the keypad: stop listening so the mic doesn't flick on and off.
+    if (window.Voice.isListening()) { turnId++; window.Voice.stopListening(); setMic('idle'); }
     if (k === 'del') keypadBuffer = keypadBuffer.slice(0, -1);
     else if (k === 'ok') {
       if (!keypadBuffer) return;
@@ -349,15 +455,20 @@
     document.querySelectorAll('.bubble.bot .sub').forEach((n) => { n.hidden = !e.target.checked; });
   });
 
-  $('simConf').addEventListener('input', (e) => {
-    $('simConfVal').textContent = (e.target.value / 100).toFixed(2);
-  });
 
   async function simulate(text) {
     if (!text) return;
     if (!inCall) await startCall();
-    const confidence = Number($('simConf').value) / 100;
-    addUser(text, confidence, 'typed');
+    const confidence = null; // typed text: no recognition confidence
+    if (window.Voice.isListening()) { turnId++; window.Voice.stopListening(); }
+    if (pivotActive() && /\p{L}/u.test(text)) {
+      let hindi = text;
+      try { hindi = await translate(text, window.I18N.get(uiLang).bcp, 'hi-IN'); } catch (e) { /* use as-is */ }
+      addUser(text, null, 'typed · हिन्दी: ' + hindi);
+      process({ type: 'utterance', text: hindi, confidence });
+      return;
+    }
+    addUser(text, null, 'typed');
     process({ type: 'utterance', text, confidence });
   }
 
@@ -370,14 +481,16 @@
 
   const CHIPS = [
     'इस महीने घर में क्या-क्या आना था?', 'चार सात दो नौ एक पांच तीन शून्य छह आठ', 'हाँ', 'कमला देवी',
-    'मुझे सिर्फ़ 30 किलो मिला', 'तीसरा नंबर 5 नहीं 2 है', 'म्हारो राशन कित्तो आयो', 'pinshan aayi ki nahi',
+    'मुझे सिर्फ़ 30 किलो मिला', 'विधवा पेंशन क्यों नहीं आई?', 'विधवा पेंशन के लिए कोई उपाय है?', 'तीसरा नंबर 5 नहीं 2 है', 'म्हारो राशन कित्तो आयो', 'pinshan aayi ki nahi',
     'मेरी शिकायत का क्या हुआ', 'फिर से बोलो', 'did my pension come this month'
   ];
-  for (const c of CHIPS) {
-    const b = el('button', 'chip', c);
-    b.type = 'button';
-    b.addEventListener('click', () => simulate(c));
-    $('chips').appendChild(b);
+  if ($('chips')) {
+    for (const c of CHIPS) {
+      const b = el('button', 'chip', c);
+      b.type = 'button';
+      b.addEventListener('click', () => simulate(c));
+      $('chips').appendChild(b);
+    }
   }
 
   // ---------------------------------------------------------------- speech engine
@@ -405,6 +518,7 @@
       $('sarvamStatus').textContent = 'Could not check';
     }
     applyEngine();
+    applyLanguage();
   }
   $('engineSel').addEventListener('change', applyEngine);
 
@@ -443,6 +557,84 @@
   });
   if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', fillMics);
   fillMics();
+
+  // ---------------------------------------------------------------- language picker
+  for (const l of window.I18N.LANGS) {
+    const o = document.createElement('option');
+    o.value = l.code;
+    o.textContent = l.name;
+    $('langSel').appendChild(o);
+  }
+  $('langSel').addEventListener('change', (e) => { uiLang = e.target.value; applyLanguage(); });
+
+  // ---------------------------------------------------------------- caller's state (helplines)
+  $('stateSel').addEventListener('change', (e) => { conv.defaultState = e.target.value; });
+  conv.defaultState = $('stateSel').value;
+
+  // ---------------------------------------------------------------- show more test families
+  $('moreCallers').addEventListener('click', () => {
+    const t = $('callersTable');
+    const open = t.classList.toggle('collapsed') === false;
+    $('moreCallers').setAttribute('aria-expanded', open ? 'true' : 'false');
+    $('moreCallers').textContent = open ? 'Show fewer ▴' : 'Show all ' + t.querySelectorAll('tbody tr').length + ' test families ▾';
+  });
+
+  // ---------------------------------------------------------------- typing inside the phone
+  function setTyping(on) {
+    $('simForm').hidden = !on;
+    $('typeBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) {
+      if (window.Voice.isListening()) { turnId++; window.Voice.stopListening(); setMic('idle'); }
+      $('simText').focus();
+    }
+  }
+  $('typeBtn').addEventListener('click', () => setTyping($('simForm').hidden));
+
+  // ---------------------------------------------------------------- "Try it" dropdown
+  function fillTryPop() {
+    const pop = $('tryPop');
+    pop.innerHTML = '';
+    pop.appendChild(el('h3', '', 'Try it'));
+    pop.appendChild(document.querySelector('.panel .steps').cloneNode(true));
+    const table = document.querySelector('.panel .callers').cloneNode(true);
+    table.classList.remove('collapsed'); // the dropdown always lists every family
+    table.removeAttribute('id');
+    pop.appendChild(table);
+    pop.appendChild(el('h3', '', 'Things to say (tap to send as text)'));
+    const box = el('div', 'phrases');
+    for (const c of CHIPS) {
+      const b = el('button', '', c);
+      b.type = 'button';
+      b.addEventListener('click', () => { setTry(false); simulate(c); });
+      box.appendChild(b);
+    }
+    pop.appendChild(box);
+    pop.appendChild(el('p', 'note', 'Or just speak them. Press Esc or ✕ Try it to close this list.'));
+  }
+  function setTry(open) {
+    if (open) fillTryPop();
+    $('tryPop').hidden = !open;
+    $('tryBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    setBtn($('tryBtn'), open ? '✕' : '📋', open ? 'Try it' : 'Try it ▾');
+  }
+  $('tryBtn').addEventListener('click', () => setTry($('tryPop').hidden));
+
+  // ---------------------------------------------------------------- tablet view
+  function setExpanded(on) {
+    if (!on) setTry(false);
+    document.body.classList.toggle('expanded', on);
+    $('backdrop').hidden = !on;
+    setBtn($('expandBtn'), on ? '⤡' : '⤢', on ? window.I18N.t(uiLang, 'exitTablet', false) : window.I18N.t(uiLang, 'tablet', false));
+    $('expandBtn').setAttribute('aria-pressed', on ? 'true' : 'false');
+    scrollChat();
+  }
+  $('expandBtn').addEventListener('click', () => setExpanded(!document.body.classList.contains('expanded')));
+  $('backdrop').addEventListener('click', () => setExpanded(false));
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('tryPop').hidden) setTry(false);
+    else if (document.body.classList.contains('expanded')) setExpanded(false);
+  });
 
   // ---------------------------------------------------------------- start-up
   window.Voice.onInterim = (t) => { $('interim').textContent = t; };

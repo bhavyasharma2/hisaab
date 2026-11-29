@@ -29,14 +29,30 @@
   const UNIT = { kg: { hi: 'किलो', en: 'kg' }, inr: { hi: 'रुपये', en: 'rupees' } };
   const GOT = { kg: 'मिला', inr: 'मिले' };
 
-  // Where to complain, per scheme (Rajasthan). Spoken digit by digit.
-  // 1967: national PDS helpline. 181: Rajasthan Sampark grievance helpline. 155261: PM-KISAN helpline.
-  const HELPLINES = {
-    ration: { numbers: ['1967', '181'], hi: 'राशन की शिकायत 1 9 6 7 पर, या राजस्थान संपर्क 1 8 1 पर भी कर सकते हैं।', en: 'For ration, call 1967, or Rajasthan Sampark on 181.' },
-    pension: { numbers: ['181'], hi: 'पेंशन की शिकायत राजस्थान संपर्क 1 8 1 पर कर सकते हैं।', en: 'For pension, call Rajasthan Sampark on 181.' },
-    mgnrega: { numbers: ['181'], hi: 'मनरेगा की शिकायत राजस्थान संपर्क 1 8 1 पर कर सकते हैं।', en: 'For MGNREGA, call Rajasthan Sampark on 181.' },
-    pmkisan: { numbers: ['155261'], hi: 'पीएम किसान की शिकायत 1 5 5 2 6 1 पर कर सकते हैं।', en: 'For PM Kisan, call 155261.' }
+  // Where to complain. Ration (1967) and PM Kisan (155261) are national numbers;
+  // pension and MGNREGA go to the state's grievance helpline. Only verified numbers:
+  // a state we have not verified gets the national grievance portal instead of a guess.
+  const STATES = {
+    RJ: { hi: 'राजस्थान', en: 'Rajasthan', line: { hi: 'राजस्थान संपर्क', en: 'Rajasthan Sampark' }, num: '181', centre: { hi: 'ई-मित्र केंद्र', en: 'e-Mitra centre' } },
+    TN: { hi: 'तमिलनाडु', en: 'Tamil Nadu', line: { hi: 'तमिलनाडु मुख्यमंत्री हेल्पलाइन', en: 'the Tamil Nadu CM Helpline' }, num: '1100', centre: { hi: 'ई-सेवई केंद्र', en: 'e-Sevai centre' } },
+    UP: { hi: 'उत्तर प्रदेश', en: 'Uttar Pradesh', line: { hi: 'मुख्यमंत्री हेल्पलाइन', en: 'the UP CM Helpline' }, num: '1076', centre: { hi: 'जन सेवा केंद्र', en: 'Jan Seva Kendra' } },
+    MP: { hi: 'मध्य प्रदेश', en: 'Madhya Pradesh', line: { hi: 'सीएम हेल्पलाइन', en: 'the MP CM Helpline' }, num: '181', centre: { hi: 'लोक सेवा केंद्र', en: 'Lok Seva Kendra' } },
+    AP: { hi: 'आंध्र प्रदेश', en: 'Andhra Pradesh', line: { hi: 'स्पंदना हेल्पलाइन', en: 'the Spandana helpline' }, num: '1902', centre: { hi: 'ग्राम सचिवालय', en: 'village secretariat' } },
+    OT: { hi: 'दूसरा राज्य', en: 'Other state', line: null, num: null, centre: { hi: 'जन सेवा केंद्र (CSC)', en: 'common service centre (CSC)' } }
   };
+  const st = (code) => STATES[code] || STATES.RJ;
+  function stateLine(code) {
+    const s = st(code);
+    if (!s.num) return { hi: 'अपने राज्य की मुख्यमंत्री हेल्पलाइन या pgportal.gov.in पर', en: 'your state\'s CM helpline, or pgportal.gov.in' };
+    return { hi: `${s.line.hi} ${spaced(s.num)} पर`, en: `${s.line.en} on ${s.num}` };
+  }
+  function helplineFor(scheme, code) {
+    const L = stateLine(code);
+    if (scheme === 'ration') return { numbers: ['1967'].concat(st(code).num ? [st(code).num] : []), hi: `राशन की शिकायत 1 9 6 7 पर, या ${L.hi} भी कर सकते हैं।`, en: `For ration, call 1967, or ${L.en}.` };
+    if (scheme === 'pmkisan') return { numbers: ['155261'], hi: 'पीएम किसान की शिकायत 1 5 5 2 6 1 पर कर सकते हैं।', en: 'For PM Kisan, call 155261.' };
+    const name = SCHEME_NAME[scheme];
+    return { numbers: st(code).num ? [st(code).num] : [], hi: `${name.hi} की शिकायत ${L.hi} कर सकते हैं।`, en: `For ${name.en}, contact ${L.en}.` };
+  }
 
   function ord(n) {
     const s = ['th', 'st', 'nd', 'rd'];
@@ -104,6 +120,10 @@
     sayNext: () => ({ hi: 'बोलिए, क्या जानना है?', en: 'Go ahead, what would you like to know?' }),
     okay: () => ({ hi: 'अच्छा।', en: 'Okay.' }),
     askWhatLess: () => ({ hi: 'क्या कम मिला? जैसे बोलिए — मुझे सिर्फ़ 30 किलो मिला।', en: 'What was less? For example, say: I only got 30 kg.' }),
+    askHowMuch: (scheme) => ({
+      hi: `${SCHEME_NAME[scheme].hi} में कितना मिला? जैसे बोलिए — 30 किलो, या 2000 रुपये।`,
+      en: `How much ${SCHEME_NAME[scheme].en} did you get? For example: 30 kg, or 2000 rupees.`
+    }),
     askAmount: () => ({ hi: 'ठीक है। कितना मिला? दोबारा बोलिए।', en: 'Okay. How much did you get? Please say it again.' }),
     noGap: (g) => ({
       hi: `रिकॉर्ड के हिसाब से ${g.due} ${UNIT[g.unit].hi} मिलना था, और आपको ${g.received} ${UNIT[g.unit].hi} ${GOT[g.unit]} — इसमें कोई कमी नहीं है।`,
@@ -138,8 +158,46 @@
     },
     sendIt: () => ({ hi: 'क्या यह शिकायत भेज दूँ? हाँ या ना।', en: 'Shall I send this complaint? Yes or no.' }),
     filed: (id) => ({ hi: `शिकायत दर्ज हो गई। आपका शिकायत नंबर है ${spaced(id)}।`, en: `Your complaint is registered. Your complaint number is ${spaced(id)}.` }),
-    followUp: (scheme) => ({ hi: 'अगर हल न हो, तो ' + HELPLINES[scheme].hi, en: 'If it is not resolved: ' + HELPLINES[scheme].en }),
-    helpline: (scheme) => ({ hi: HELPLINES[scheme].hi, en: HELPLINES[scheme].en }),
+    followUp: (scheme, code) => { const h = helplineFor(scheme, code); return { hi: 'अगर हल न हो, तो ' + h.hi, en: 'If it is not resolved: ' + h.en }; },
+    helpline: (scheme, code) => { const h = helplineFor(scheme, code); return { hi: h.hi, en: h.en }; },
+    // Practical next steps for a scheme with a gap, ending with an offer to file a complaint.
+    remedy: (scheme, s, code) => {
+      const c = st(code).centre;
+      const L = stateLine(code);
+      if (scheme === 'pension') {
+        return {
+          hi: `पेंशन रुकने के आम कारण हैं — सालाना सत्यापन बाकी होना, या बैंक खाते का आधार से न जुड़ा होना। नज़दीकी ${c.hi} पर आधार से सत्यापन करवा लीजिए। आपकी शिकायत भी अभी दर्ज हो सकती है, और ${L.hi} भी बात कर सकते हैं। क्या शिकायत लिख दूँ?`,
+          en: `Pensions usually stop because the yearly verification is pending, or the bank account is not linked to Aadhaar. Get the verification done at your nearest ${c.en} with Aadhaar. Your complaint can also be filed right now, and you can contact ${L.en}. Shall I write the complaint?`
+        };
+      }
+      if (scheme === 'ration') {
+        return {
+          hi: 'राशन लेते समय दुकान की पॉस मशीन से पर्ची माँगिए, और उसमें लिखी मात्रा को मिले अनाज से मिलाइए। कम मिले तो दुकान और महीने के साथ शिकायत सबसे असरदार होती है। राशन की शिकायत 1 9 6 7 पर भी कर सकते हैं। क्या अभी शिकायत लिख दूँ?',
+          en: 'When you collect ration, ask for the slip from the shop\'s machine and compare the quantity on it with what you got. A complaint naming the shop and the month works best. You can also call 1967 for ration. Shall I write the complaint now?'
+        };
+      }
+      if (scheme === 'mgnrega') {
+        return {
+          hi: `मनरेगा में मज़दूरी काम के 15 दिन के अंदर मिलनी चाहिए, और देरी होने पर मुआवज़े का भी हक है। ग्राम पंचायत में अपने जॉब कार्ड और हाज़िरी की जानकारी जाँच लीजिए। शिकायत ${L.hi} भी कर सकते हैं। क्या अभी शिकायत लिख दूँ?`,
+          en: `MGNREGA wages should be paid within 15 days of the work, and a delay also entitles you to compensation. Check your job card and attendance at the gram panchayat. You can also complain to ${L.en}. Shall I write the complaint now?`
+        };
+      }
+      const why = s && s.reason ? s.reason : { hi: 'रिकॉर्ड में कुछ बाकी है', en: 'something is pending in the records' };
+      if (/bank|aadhaar/i.test(why.en || '')) {
+        return {
+          hi: `पीएम किसान की किस्त रुकी है क्योंकि ${why.hi}। अपने बैंक की शाखा में आधार कार्ड और पासबुक लेकर जाइए, और खाते को आधार से जोड़ने के लिए कहिए। जुड़ने के बाद किस्त फिर से आने लगती है। मदद के लिए 1 5 5 2 6 1 पर फ़ोन कर सकते हैं। क्या शिकायत भी लिख दूँ?`,
+          en: `The PM Kisan instalment is on hold because ${why.en}. Take your Aadhaar card and passbook to your bank branch and ask them to link the account to Aadhaar. The instalments resume after that. For help, call 155261. Shall I also write a complaint?`
+        };
+      }
+      return {
+        hi: `पीएम किसान की किस्त रुकी है क्योंकि ${why.hi}। ई-केवाईसी ऐसे होगा: पहला, आधार कार्ड और आधार से जुड़ा मोबाइल लेकर नज़दीकी ${c.hi} जाइए, वहाँ अंगूठा लगाकर ई-केवाईसी हो जाता है। या दूसरा, पीएम किसान की वेबसाइट या ऐप पर उसी मोबाइल पर आए ओटीपी से खुद कर सकते हैं। ई-केवाईसी के बाद किस्त फिर से आने लगती है। मदद के लिए 1 5 5 2 6 1 पर फ़ोन कर सकते हैं। क्या शिकायत भी लिख दूँ?`,
+        en: `The PM Kisan instalment is on hold because ${why.en}. Here is how to do e-KYC: one, take your Aadhaar card and the mobile linked to Aadhaar to your nearest ${c.en}; they do it with your fingerprint. Or two, do it yourself on the PM Kisan website or app with the OTP sent to that mobile. The instalments resume after e-KYC. For help, call 155261. Shall I also write a complaint?`
+      };
+    },
+    remedyNoGap: (scheme) => ({
+      hi: `रिकॉर्ड के हिसाब से ${SCHEME_NAME[scheme].hi} में इस महीने कोई कमी नहीं दिखती। अगर आपको कम मिला है, तो बताइए कितना मिला।`,
+      en: `According to the records, nothing is missing in ${SCHEME_NAME[scheme].en} this month. If you got less, tell me how much you got.`
+    }),
     alreadyFiled: (id) => ({ hi: `इस महीने की यह शिकायत पहले से दर्ज है। शिकायत नंबर है ${spaced(id)}।`, en: `This complaint is already registered for this month. The complaint number is ${spaced(id)}.` }),
     cancelled: () => ({ hi: 'ठीक है, शिकायत नहीं भेजी।', en: 'Okay, the complaint was not sent.' }),
     statusNone: () => ({ hi: 'आपकी कोई शिकायत दर्ज नहीं है।', en: 'You have no complaints on record.' }),
@@ -184,13 +242,21 @@
     return { scheme, unit: 'inr', due: s.amount, recordGiven: s.status === 'credited' ? s.amount : 0 };
   }
 
-  const NEEDS_RECORDS = new Set(['check_all', 'check_one', 'report_gap', 'complaint', 'complaint_status']);
+  const NEEDS_RECORDS = new Set(['check_all', 'check_one', 'report_gap', 'complaint', 'complaint_status', 'remedy']);
   const CARD_STATES = new Set(['ask_card', 'fix_card']);
+  // While we wait for a yes/no about a complaint, a clearly new question takes over.
+  const NEW_QUESTION = new Set(['remedy', 'check_one', 'check_all', 'helpline', 'complaint_status', 'bye']);
 
   class Conversation {
     constructor(api) {
       this.api = api;
+      this.defaultState = 'RJ'; // set from the app's state picker
       this.reset();
+    }
+
+    /** The caller's state: from their records once verified, otherwise the picker. */
+    stateCode() {
+      return (this.household && this.household.state) || this.defaultState || 'RJ';
     }
 
     reset() {
@@ -203,6 +269,7 @@
       this.gap = null;
       this.options = null;
       this.nameCandidate = null;
+      this.followUp = null;
       this.nameTries = 0;
       this.misses = 0;
       this.silences = 0;
@@ -336,7 +403,10 @@
         return this.out([M.askName()]);
       }
       if (c.yesNo === 'no') {
+        // "No, the third digit is 2" in one breath: apply the fix straight away.
         this.state = 'fix_card';
+        const fix = NLU.parseCorrection(c.text || '');
+        if (fix && fix.digit !== null) return this.onFixCard(c.text, []);
         return this.out([M.whichDigit()]);
       }
       if (digits.length === CARD_LEN) return this.onCardDigits(digits);
@@ -429,7 +499,7 @@
       if (intent === 'helpline') {
         const schemes = c.schemes.length ? [c.schemes[0].scheme] : ['ration', 'pension', 'pmkisan'];
         this.lastQuestion = 'anythingElse';
-        return this.out(schemes.map(M.helpline).concat([M.anythingElse()]));
+        return this.out(schemes.map((x) => M.helpline(x, this.stateCode())).concat([M.anythingElse()]));
       }
 
       if (intent === 'unknown') {
@@ -438,7 +508,11 @@
       }
       this.unknowns = 0;
 
-      const p = { intent, quantity: c.quantity, schemes: c.schemes.map((s) => s.scheme), noneReceived: intent === 'report_gap' && !c.quantity };
+      const p = {
+        intent, quantity: c.quantity, schemes: c.schemes.map((s) => s.scheme), asksWhy: !!c.asksWhy,
+        needAmount: !!c.needAmount, pending: !!c.pending,
+        noneReceived: intent === 'report_gap' && !c.quantity && !c.needAmount && !c.pending
+      };
 
       // Unsure which scheme was said? Ask an either-or question instead of guessing.
       if (intent === 'check_one' && c.schemes.length) {
@@ -467,6 +541,13 @@
     }
 
     onEitherOr(c) {
+      if (!c.yesNo && NEW_QUESTION.has(c.intent) && !(c.schemes.length && this.options && this.options.includes(c.schemes[0].scheme))) {
+        this.gap = null;
+        this.options = null;
+        this.pending = null;
+        this.state = 'listen';
+        return this.onIntent(c, null);
+      }
       const said = c.schemes.map((s) => s.scheme).filter((s) => this.options.includes(s));
       if (said.length) {
         const p = this.pending || { intent: 'check_one' };
@@ -500,6 +581,7 @@
       }
       if (intent === 'report_gap') return this.computeGap(p);
       if (intent === 'complaint') return this.complaintFromRecords();
+      if (intent === 'remedy') return this.remedy(p);
       if (intent === 'complaint_status') {
         const list = await this.api.listComplaints(this.token);
         this.lastQuestion = 'anythingElse';
@@ -518,7 +600,14 @@
     computeGap(p) {
       const q = p.quantity;
       let scheme = p.schemes && p.schemes[0];
-      if (!scheme && q && q.unit === 'kg') scheme = 'ration';
+      // Kilos only ever mean ration; rupees never do.
+      if (q && q.unit === 'kg' && scheme !== 'ration') {
+        if (scheme && p.followUp === undefined) p.followUp = scheme;
+        scheme = 'ration';
+      } else if (q && q.unit === 'inr' && scheme === 'ration') {
+        scheme = (p.schemes || []).find((x) => x !== 'ration');
+      }
+      if (p.followUp && p.followUp !== scheme) this.followUp = p.followUp;
       if (!scheme && !q && !p.noneReceived) {
         this.lastQuestion = 'whatLess';
         return this.out([M.askWhatLess()]);
@@ -542,8 +631,15 @@
         return this.out([M.notEnrolled(scheme), M.anythingElse()]);
       }
       const rec = recordFor(scheme, this.household.schemes[scheme]);
+      if (p.needAmount && !q) {
+        // They said "less" but not how much: ask, instead of guessing.
+        this.gap = Object.assign({}, rec, { received: null });
+        this.state = 'gap_amount';
+        return this.out([M.askHowMuch(scheme)]);
+      }
       let received;
-      if (p.noneReceived || !q) received = 0;
+      if (p.pending && !q) received = rec.recordGiven;
+      else if (p.noneReceived || !q) received = 0;
       else if (q.shortfall) received = rec.due - q.value;
       else received = q.value;
       received = Math.max(0, received);
@@ -577,12 +673,57 @@
       return this.out([M.askWhatLess()]);
     }
 
+    /** "What can I do?" — advice for the scheme, then offer a complaint. */
+    remedy(p) {
+      let scheme = p.schemes && p.schemes[0];
+      if (!scheme) {
+        const gaps = ['ration', 'pension', 'pmkisan', 'mgnrega']
+          .map((s) => recordFor(s, this.household.schemes[s]))
+          .filter((r) => r && r.recordGiven < r.due);
+        if (gaps.length === 1) scheme = gaps[0].scheme;
+        else if (gaps.length > 1) {
+          this.pending = { intent: 'remedy' };
+          this.options = [gaps[0].scheme, gaps[1].scheme];
+          this.state = 'gap_scheme';
+          return this.out([M.whichScheme(this.options[0], this.options[1])]);
+        } else {
+          this.lastQuestion = 'whatLess';
+          return this.out([M.askWhatLess()]);
+        }
+      }
+      return this.remedyFor(scheme);
+    }
+
+    remedyFor(scheme) {
+      if (!this.enrolled(scheme)) {
+        this.lastQuestion = 'anythingElse';
+        return this.out([M.notEnrolled(scheme), M.anythingElse()]);
+      }
+      const s = this.household.schemes[scheme];
+      const rec = recordFor(scheme, s);
+      if (rec.recordGiven >= rec.due) {
+        this.lastQuestion = 'whatLess';
+        return this.out([M.remedyNoGap(scheme)]);
+      }
+      this.gap = Object.assign({}, rec, { received: rec.recordGiven, fromRemedy: true });
+      this.state = 'gap_confirm';
+      return this.out([M.remedy(scheme, s, this.stateCode())]);
+    }
+
     onGapScheme(c) {
+      if (!c.yesNo && NEW_QUESTION.has(c.intent) && !(c.schemes.length && this.options && this.options.includes(c.schemes[0].scheme))) {
+        this.gap = null;
+        this.options = null;
+        this.pending = null;
+        this.state = 'listen';
+        return this.onIntent(c, null);
+      }
       const said = c.schemes.map((s) => s.scheme).filter((s) => this.options.includes(s));
       if (!said.length) return this.out([M.whichScheme(this.options[0], this.options[1])]);
       const p = this.pending || {};
       this.pending = null;
       this.options = null;
+      if (p.intent === 'remedy') return this.remedyFor(said[0]);
       if (p.fromRecords) {
         const rec = recordFor(said[0], this.household.schemes[said[0]]);
         this.gap = Object.assign({}, rec, { received: rec.recordGiven });
@@ -594,11 +735,25 @@
     }
 
     onGapConfirm(c) {
+      if (!c.yesNo && NEW_QUESTION.has(c.intent) && !(c.schemes.length && this.options && this.options.includes(c.schemes[0].scheme))) {
+        this.gap = null;
+        this.options = null;
+        this.pending = null;
+        this.state = 'listen';
+        return this.onIntent(c, null);
+      }
       if (c.yesNo === 'yes') {
         this.state = 'complaint_confirm';
         return this.out([M.complaintDraft(this.gap, this.household.card, this.household.month), M.sendIt()]);
       }
       if (c.yesNo === 'no') {
+        if (this.gap && this.gap.fromRemedy) {
+          // They only wanted advice; don't push a complaint.
+          this.gap = null;
+          this.state = 'listen';
+          this.lastQuestion = 'anythingElse';
+          return this.out([M.okay(), M.anythingElse()]);
+        }
         this.state = 'gap_amount';
         return this.out([M.askAmount()]);
       }
@@ -613,6 +768,13 @@
     }
 
     async onComplaintConfirm(c) {
+      if (!c.yesNo && NEW_QUESTION.has(c.intent) && !(c.schemes.length && this.options && this.options.includes(c.schemes[0].scheme))) {
+        this.gap = null;
+        this.options = null;
+        this.pending = null;
+        this.state = 'listen';
+        return this.onIntent(c, null);
+      }
       if (c.yesNo === 'yes') {
         const g = this.gap;
         const r = await this.api.fileComplaint(this.token, {
@@ -624,17 +786,38 @@
         this.state = 'listen';
         this.lastQuestion = 'anythingElse';
         const first = r.duplicate ? M.alreadyFiled(r.id) : M.filed(r.id);
-        return this.out([first, M.followUp(g.scheme), M.anythingElse()], 'speech', { slip: { id: r.id, token: this.token } });
+        const slip = { slip: { id: r.id, token: this.token } };
+        const next = this.takeFollowUp();
+        if (next) {
+          next.say = [first, M.followUp(g.scheme, this.stateCode())].concat(next.say);
+          this.lastSay = next.say;
+          return Object.assign(next, slip);
+        }
+        return this.out([first, M.followUp(g.scheme, this.stateCode()), M.anythingElse()], 'speech', slip);
       }
       if (c.yesNo === 'no') {
         this.gap = null;
         this.state = 'listen';
         this.lastQuestion = 'anythingElse';
+        const next = this.takeFollowUp();
+        if (next) {
+          next.say = [M.cancelled()].concat(next.say);
+          this.lastSay = next.say;
+          return next;
+        }
         return this.out([M.cancelled(), M.anythingElse()]);
       }
       return this.out([M.askYesNo()]);
     }
+
+    /** A second question asked in the same sentence ("…and why is my PM Kisan on hold?"). */
+    takeFollowUp() {
+      const s = this.followUp;
+      this.followUp = null;
+      if (!s) return null;
+      return this.remedyFor(s);
+    }
   }
 
-  return { Conversation, M, HELPLINES, CONF_OK, CONF_NOISE };
+  return { Conversation, M, STATES, helplineFor, CONF_OK, CONF_NOISE };
 });

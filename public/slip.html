@@ -6,9 +6,9 @@
   <title>शिकायत पर्ची · Complaint slip — Hisaab</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <style>
-    body { font-family: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif; background: #f5f3ee; color: #1d2433; margin: 0; padding: 24px; }
-    .slip { max-width: 620px; margin: 0 auto; background: #fff; border: 2px dashed #0f6e56; border-radius: 14px; padding: 26px 30px; }
-    h1 { margin: 0 0 4px; font-size: 24px; color: #0a4d3c; }
+    body { font-family: "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif; background: #e8eef8; color: #1d2433; margin: 0; padding: 24px; }
+    .slip { max-width: 620px; margin: 0 auto; background: #fff; border: 2px dashed #2546a8; border-radius: 14px; padding: 26px 30px; }
+    h1 { margin: 0 0 4px; font-size: 24px; color: #172f78; }
     .sub { color: #677086; margin: 0 0 18px; font-size: 14px; }
     .id { font-size: 34px; font-weight: 800; letter-spacing: 6px; font-family: ui-monospace, monospace; margin: 6px 0 16px; }
     table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -17,7 +17,7 @@
     .gap { color: #b3261e; font-weight: 700; }
     .help { margin-top: 18px; padding: 12px 14px; background: #fff4e5; border-radius: 10px; font-size: 15px; }
     .actions { text-align: center; margin-top: 18px; }
-    button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: #0f6e56; color: #fff; cursor: pointer; }
+    button { font: inherit; padding: 10px 18px; border-radius: 10px; border: 0; background: #2546a8; color: #fff; cursor: pointer; }
     .err { max-width: 620px; margin: 40px auto; text-align: center; }
     .note { font-size: 12px; color: #677086; margin-top: 14px; }
     @media print { body { background: #fff; padding: 0; } .actions { display: none; } }
@@ -66,7 +66,7 @@
         row(t, 'दर्ज · Filed', new Date(c.filedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
         row(t, 'स्थिति · Status', c.status.hi + ' · ' + c.status.en);
         const help = document.createElement('div'); help.className = 'help';
-        const hl = window.Dialog.HELPLINES[c.scheme];
+        const hl = window.Dialog.helplineFor(c.scheme, c.state);
         help.textContent = 'अगर हल न हो: ' + hl.hi.replace(/(\d) (?=\d)/g, '$1') + '  ·  ' + hl.en;
         const note = document.createElement('p'); note.className = 'note';
         note.textContent = 'Card number is partly hidden. Your identity is shared only with the officials resolving the complaint, never with the ration dealer. Prototype — sample data.';

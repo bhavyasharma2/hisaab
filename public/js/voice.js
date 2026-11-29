@@ -165,6 +165,8 @@
     browserCanListen: !!SR,
     recorderSupported: Recorder.supported,
     engine: 'browser', // 'browser' | 'sarvam'
+    sttLang: 'hi-IN', // language Sarvam should expect
+    currentAudio: null,
     canSpeak: 'speechSynthesis' in root,
     lang: 'hi-IN',
     rec: null,
@@ -184,7 +186,9 @@
     },
 
     pickVoice(lang) {
-      const want = lang === 'en' ? ['en-IN', 'en-GB', 'en-US', 'en'] : ['hi-IN', 'hi'];
+      const want = lang === 'en' ? ['en-IN', 'en-GB', 'en-US', 'en']
+        : lang === 'hi' || !lang ? ['hi-IN', 'hi']
+          : [lang, lang.split('-')[0]];
       for (const w of want) {
         const v = this.voices.find((x) => x.lang && x.lang.toLowerCase().startsWith(w.toLowerCase()));
         if (v) return v;
@@ -204,7 +208,7 @@
         const u = new SpeechSynthesisUtterance(text);
         const v = this.pickVoice(lang);
         if (v) u.voice = v;
-        u.lang = lang === 'en' ? 'en-IN' : 'hi-IN';
+        u.lang = lang === 'en' ? 'en-IN' : lang === 'hi' || !lang ? 'hi-IN' : lang;
         u.rate = slow ? 0.72 : 0.92;
         let done = false;
         const finish = () => {
@@ -224,8 +228,36 @@
       });
     },
 
+    hasVoiceFor(lang) {
+      return !!this.pickVoice(lang);
+    },
+
+    /** Play audio returned by Sarvam's voice (base64). Resolves when finished or stopped. */
+    playAudio(base64, mime) {
+      return new Promise((resolve) => {
+        this.stopSpeaking();
+        const a = new Audio('data:' + (mime || 'audio/wav') + ';base64,' + base64);
+        this.currentAudio = a;
+        this.speaking = true;
+        this.emit('speaking');
+        const done = () => {
+          if (this.currentAudio === a) this.currentAudio = null;
+          this.speaking = false;
+          resolve();
+        };
+        a.onended = done;
+        a.onerror = done;
+        a.onpause = done;
+        a.play().catch(done);
+      });
+    },
+
     stopSpeaking() {
       if (this.canSpeak) root.speechSynthesis.cancel();
+      if (this.currentAudio) {
+        try { this.currentAudio.pause(); } catch (e) { /* ignore */ }
+        this.currentAudio = null;
+      }
       this.speaking = false;
     },
 
@@ -254,7 +286,7 @@
       if (this.onInterim) this.onInterim('… (Sarvam is transcribing)');
       this.emit('transcribing');
       try {
-        const res = await fetch('/api/stt', { method: 'POST', headers: { 'Content-Type': r.mime }, body: r.blob });
+        const res = await fetch('/api/stt?lang=' + encodeURIComponent(this.sttLang), { method: 'POST', headers: { 'Content-Type': r.mime }, body: r.blob });
         const data = await res.json().catch(() => ({}));
         this.emit('idle');
         if (!res.ok) return { sarvamFailed: true, detail: data.error || ('HTTP ' + res.status) };
@@ -422,49 +454,341 @@
 
   // ---------------------------------------------------------------- noise
   // A market-like background: low rumble plus random "crowd" bursts.
+  // ---------------------------------------------------------------- market background noise
+  // A synthesised bazaar, built live with WebAudio (no audio files): distant traffic rumble,
+  // a crowd of voices talking in syllables, a vendor calling out, and random events —
+  // auto-rickshaw and bike horns, a passing motorbike, a cycle bell, steel utensils.
   const Noise = {
     ctx: null,
+    master: null,
     nodes: [],
+    timers: [],
     on: false,
+    level: 0.9,
+
     start() {
       if (this.on) return;
       const AC = root.AudioContext || root.webkitAudioContext;
       if (!AC) return;
       this.ctx = this.ctx || new AC();
       const ctx = this.ctx;
-      const len = ctx.sampleRate * 4;
+      if (ctx.state === 'suspended') ctx.resume();
+      this.on = true;
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18;
+      comp.ratio.value = 4;
+      this.master = ctx.createGain();
+      this.master.gain.setValueAtTime(0, ctx.currentTime);
+      this.master.gain.linearRampToValueAtTime(this.level, ctx.currentTime + 1.5);
+      this.master.connect(comp).connect(ctx.destination);
+
+      // A short room/street reverb so voices sound like they are around you, not in your ear.
+      this.verb = ctx.createConvolver();
+      this.verb.buffer = this.impulse(1.6);
+      const wet = ctx.createGain();
+      wet.gain.value = 0.55;
+      this.verb.connect(wet).connect(this.master);
+
+      this.building = true;
+      this.keep(comp, this.master, this.verb, wet);
+      this.traffic();
+      for (let i = 0; i < 9; i++) this.voice(i);
+      this.building = false;
+      this.vendor();
+      this.events();
+    },
+
+    stop() {
+      this.on = false;
+      for (const t of this.timers) clearTimeout(t);
+      this.timers = [];
+      const ctx = this.ctx;
+      const nodes = this.nodes;
+      this.nodes = [];
+      if (ctx && this.master) {
+        try { this.master.gain.setTargetAtTime(0, ctx.currentTime, 0.15); } catch (e) { /* ignore */ }
+      }
+      setTimeout(() => {
+        for (const n of nodes) {
+          try { if (n.stop) n.stop(); } catch (e) { /* already stopped */ }
+          try { n.disconnect(); } catch (e) { /* ignore */ }
+        }
+      }, 600);
+    },
+
+    // ---- helpers
+    // Long-lived nodes are tracked so stop() can tear them down; one-shot sounds stop themselves.
+    keep(...n) { if (this.building) this.nodes.push(...n); return n[0]; },
+    later(fn, ms) {
+      if (!this.on) return;
+      this.timers.push(setTimeout(() => { if (this.on) fn(); }, ms));
+      if (this.timers.length > 400) this.timers = this.timers.slice(-200);
+    },
+    rnd(a, b) { return a + Math.random() * (b - a); },
+    pan(x) {
+      const ctx = this.ctx;
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = x; return p; }
+      return ctx.createGain();
+    },
+    /** Output bus for one sound: dry to master, some to reverb, panned. */
+    bus(gainValue, panValue, wet) {
+      const ctx = this.ctx;
+      const g = ctx.createGain();
+      g.gain.value = gainValue;
+      const p = this.pan(panValue);
+      g.connect(p);
+      p.connect(this.master);
+      const send = ctx.createGain();
+      send.gain.value = wet;
+      p.connect(send).connect(this.verb);
+      this.keep(g, p, send);
+      return g;
+    },
+    impulse(sec) {
+      const ctx = this.ctx;
+      const len = Math.floor(ctx.sampleRate * sec);
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = buf.getChannelData(c);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+      }
+      return buf;
+    },
+    noiseBuffer(sec, brown) {
+      const ctx = this.ctx;
+      const len = Math.floor(ctx.sampleRate * sec);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const data = buf.getChannelData(0);
+      const d = buf.getChannelData(0);
       let last = 0;
       for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1;
-        last = (last + 0.02 * white) / 1.02; // brown noise
-        const burst = Math.sin(i / ctx.sampleRate * Math.PI * 2 * 0.7) > 0.6 ? white * 0.35 : 0; // crowd swells
-        data[i] = last * 3.5 + burst;
+        const w = Math.random() * 2 - 1;
+        if (brown) { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; } else d[i] = w;
       }
-      const src = ctx.createBufferSource();
-      src.buffer = buf;
-      src.loop = true;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 900;
-      band.Q.value = 0.4;
-      const gain = ctx.createGain();
-      gain.gain.value = 0.35;
-      src.connect(band).connect(gain).connect(ctx.destination);
-      src.start();
-      this.nodes = [src, band, gain];
-      this.on = true;
-      if (ctx.state === 'suspended') ctx.resume();
+      return buf;
     },
-    stop() {
-      for (const n of this.nodes) {
-        try { if (n.stop) n.stop(); n.disconnect(); } catch (e) { /* ignore */ }
+
+    // ---- distant traffic: low rumble that slowly swells and fades
+    traffic() {
+      const ctx = this.ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(6, true);
+      src.loop = true;
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 320;
+      const g = ctx.createGain();
+      g.gain.value = 0.16;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.07;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.07;
+      lfo.connect(depth).connect(g.gain);
+      src.connect(lp).connect(g).connect(this.master);
+      // a faint high hiss of the street (tyres, wind, shuffling feet)
+      const hiss = ctx.createBufferSource();
+      hiss.buffer = this.noiseBuffer(3, false);
+      hiss.loop = true;
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'bandpass';
+      hp.frequency.value = 2500;
+      hp.Q.value = 0.6;
+      const hg = ctx.createGain();
+      hg.gain.value = 0.025;
+      hiss.connect(hp).connect(hg).connect(this.master);
+      src.start(); lfo.start(); hiss.start();
+      this.keep(src, lp, g, lfo, depth, hiss, hp, hg);
+    },
+
+    // ---- one person talking: a voiced source through two moving formants, in syllables
+    voice(i) {
+      const ctx = this.ctx;
+      const female = i % 3 !== 0;
+      const f0 = female ? this.rnd(185, 250) : this.rnd(100, 145);
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = f0;
+      const vib = ctx.createOscillator();
+      vib.frequency.value = this.rnd(4, 6);
+      const vibDepth = ctx.createGain();
+      vibDepth.gain.value = f0 * 0.015;
+      vib.connect(vibDepth).connect(osc.frequency);
+
+      const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 6;
+      const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 8;
+      const g1 = ctx.createGain(); g1.gain.value = 1;
+      const g2 = ctx.createGain(); g2.gain.value = 0.5;
+      const env = ctx.createGain(); env.gain.value = 0;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2800;
+      osc.connect(f1).connect(g1).connect(env);
+      osc.connect(f2).connect(g2).connect(env);
+      // near voices are louder and drier; far ones quieter and mostly reverb
+      const near = i < 2;
+      const out = this.bus(near ? 0.24 : this.rnd(0.09, 0.15), this.rnd(-0.9, 0.9), near ? 0.4 : 1.2);
+      env.connect(lp).connect(out);
+      osc.start(); vib.start();
+      this.keep(osc, vib, vibDepth, f1, f2, g1, g2, env, lp);
+
+      const VOWELS = [[750, 1250], [320, 2300], [350, 850], [480, 2000], [500, 900], [650, 1700]];
+      const k = female ? 1.15 : 1;
+      const spurt = () => {
+        let t = ctx.currentTime + 0.05;
+        const n = Math.floor(this.rnd(3, 14));
+        let pitch = f0 * this.rnd(1.0, 1.12);
+        for (let s = 0; s < n; s++) {
+          const d = this.rnd(0.09, 0.24);
+          const v = VOWELS[Math.floor(Math.random() * VOWELS.length)];
+          f1.frequency.setTargetAtTime(v[0] * k, t, 0.02);
+          f2.frequency.setTargetAtTime(v[1] * k, t, 0.02);
+          pitch *= this.rnd(0.96, 1.03); // speech drifts down over a phrase
+          osc.frequency.setTargetAtTime(pitch, t, 0.03);
+          const peak = this.rnd(0.5, 1);
+          env.gain.setTargetAtTime(peak, t, 0.015);
+          env.gain.setTargetAtTime(0.05, t + d * 0.7, 0.025);
+          t += d + (Math.random() < 0.2 ? this.rnd(0.05, 0.15) : 0.01);
+        }
+        env.gain.setTargetAtTime(0, t, 0.04);
+        const total = (t - ctx.currentTime) * 1000;
+        this.later(spurt, total + this.rnd(300, 2800));
+      };
+      this.later(spurt, this.rnd(0, 2500));
+    },
+
+    // ---- a vendor calling out a long, sing-song phrase every so often
+    vendor() {
+      const ctx = this.ctx;
+      const call = () => {
+        const t0 = ctx.currentTime + 0.05;
+        const base = this.rnd(150, 200);
+        const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+        const f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 5;
+        const f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7;
+        const env = ctx.createGain(); env.gain.value = 0;
+        const out = this.bus(0.2, this.rnd(-0.7, 0.7), 1.0);
+        osc.connect(f1).connect(env); osc.connect(f2).connect(env); env.connect(out);
+        // "aaa-loo le lo, ta-ma-tar" style contour: a few held notes that rise then fall
+        const notes = [1, 1.25, 1.25, 1.12, 1.33, 1.0];
+        const vowel = [[750, 1250], [350, 850], [480, 2000], [750, 1250], [500, 900], [750, 1250]];
+        let t = t0;
+        notes.forEach((m, j) => {
+          const d = j === 4 ? 0.7 : this.rnd(0.22, 0.38);
+          osc.frequency.setTargetAtTime(base * m, t, 0.04);
+          f1.frequency.setTargetAtTime(vowel[j][0], t, 0.03);
+          f2.frequency.setTargetAtTime(vowel[j][1], t, 0.03);
+          env.gain.setTargetAtTime(0.9, t, 0.03);
+          env.gain.setTargetAtTime(0.25, t + d * 0.85, 0.04);
+          t += d;
+        });
+        env.gain.setTargetAtTime(0, t, 0.08);
+        osc.start(t0); osc.stop(t + 0.6);
+        this.keep(osc, f1, f2, env);
+        this.later(call, this.rnd(6000, 14000));
+      };
+      this.later(call, this.rnd(2000, 5000));
+    },
+
+    // ---- random street events
+    events() {
+      const pick = () => {
+        const r = Math.random();
+        if (r < 0.32) this.horn();
+        else if (r < 0.52) this.bike();
+        else if (r < 0.68) this.bell();
+        else this.clank();
+        this.later(pick, this.rnd(1800, 6500));
+      };
+      this.later(pick, this.rnd(800, 2500));
+    },
+
+    horn() {
+      const ctx = this.ctx;
+      const out = this.bus(this.rnd(0.03, 0.06), this.rnd(-1, 1), 0.9);
+      const f = this.rnd(380, 520);
+      const beeps = Math.random() < 0.5 ? 1 : Math.floor(this.rnd(2, 4));
+      let t = ctx.currentTime + 0.02;
+      for (let b = 0; b < beeps; b++) {
+        const d = beeps === 1 ? this.rnd(0.3, 0.7) : this.rnd(0.1, 0.18);
+        for (const mult of [1, 1.26]) {
+          const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f * mult;
+          const g = ctx.createGain(); g.gain.value = 0;
+          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2200;
+          o.connect(lp).connect(g).connect(out);
+          g.gain.setTargetAtTime(0.5, t, 0.01);
+          g.gain.setTargetAtTime(0, t + d, 0.02);
+          o.start(t); o.stop(t + d + 0.2);
+          this.keep(o, g, lp);
+        }
+        t += d + 0.08;
       }
-      this.nodes = [];
-      this.on = false;
-    }
+    },
+
+    bike() {
+      // a two-stroke motorbike / auto-rickshaw passing by: engine buzz with a Doppler drop
+      const ctx = this.ctx;
+      const t = ctx.currentTime + 0.02;
+      const dur = this.rnd(2.5, 4);
+      const o = ctx.createOscillator(); o.type = 'sawtooth';
+      const f = this.rnd(55, 85);
+      o.frequency.setValueAtTime(f * 1.12, t);
+      o.frequency.linearRampToValueAtTime(f * 1.12, t + dur * 0.45);
+      o.frequency.linearRampToValueAtTime(f * 0.88, t + dur * 0.6);
+      const am = ctx.createOscillator(); am.type = 'square'; am.frequency.value = f / 2;
+      const amg = ctx.createGain(); amg.gain.value = 0.3;
+      const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+      const g = ctx.createGain(); g.gain.value = 0.0001;
+      am.connect(amg).connect(g.gain);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.5, t + dur * 0.5);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const p = this.pan(0);
+      if (p.pan) { const dir = Math.random() < 0.5 ? -1 : 1; p.pan.setValueAtTime(-0.9 * dir, t); p.pan.linearRampToValueAtTime(0.9 * dir, t + dur); }
+      const out = ctx.createGain(); out.gain.value = 0.12;
+      o.connect(lp).connect(g).connect(p).connect(out).connect(this.master);
+      o.start(t); am.start(t); o.stop(t + dur + 0.1); am.stop(t + dur + 0.1);
+      this.keep(o, am, amg, lp, g, p, out);
+    },
+
+    bell() {
+      // cycle bell: two quick strikes of an inharmonic metallic ring
+      const ctx = this.ctx;
+      const out = this.bus(0.05, this.rnd(-0.8, 0.8), 0.8);
+      const strikes = Math.floor(this.rnd(1, 3.99));
+      for (let s = 0; s < strikes; s++) {
+        const t = ctx.currentTime + 0.02 + s * 0.16;
+        for (const [fr, a] of [[2900, 1], [4100, 0.5], [5600, 0.25]]) {
+          const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = fr;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(a, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+          o.connect(g).connect(out);
+          o.start(t); o.stop(t + 0.55);
+          this.keep(o, g);
+        }
+      }
+    },
+
+    clank() {
+      // steel utensils / a scale pan being set down: short bright metallic hits
+      const ctx = this.ctx;
+      const out = this.bus(0.06, this.rnd(-0.8, 0.8), 1.0);
+      const hits = Math.floor(this.rnd(1, 3.99));
+      for (let h = 0; h < hits; h++) {
+        const t = ctx.currentTime + 0.02 + h * this.rnd(0.09, 0.2);
+        const base = this.rnd(700, 1400);
+        for (const m of [1, 2.76, 5.4]) {
+          const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = base * m;
+          const g = ctx.createGain();
+          g.gain.setValueAtTime(0.6 / m, t);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+          o.connect(g).connect(out);
+          o.start(t); o.stop(t + 0.3);
+          this.keep(o, g);
+        }
+      }
+    },
+
   };
+
 
   root.Voice = Voice;
   root.Noise = Noise;

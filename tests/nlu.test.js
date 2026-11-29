@@ -111,3 +111,33 @@ test('helpline questions', () => {
   assert.equal(NLU.classify('राशन की शिकायत कहां करें, हेल्पलाइन नंबर बताओ').intent, 'helpline');
   assert.equal(NLU.classify('kis number pe shikayat karu').intent, 'helpline');
 });
+
+test('"what can I do" questions', () => {
+  const I = (s) => NLU.classify(s).intent;
+  assert.equal(I('विधवा पेंशन के लिए कोई उपाय है'), 'remedy');
+  assert.equal(I('pension nahi aayi to kya karu'), 'remedy');
+  assert.equal(I('मेरी पेंशन कैसे मिलेगी'), 'remedy');
+  assert.equal(I('what can i do about my pension'), 'remedy');
+  assert.equal(I('मुझे 30 किलो मिला क्या करूं'), 'report_gap');
+});
+
+test('"why" questions get the reason and next steps', () => {
+  const I = (s) => NLU.classify(s).intent;
+  assert.equal(I('विधवा पेंशन क्यों नहीं आई?'), 'remedy');
+  assert.equal(I('pension kyun nahi aayi'), 'remedy');
+  assert.equal(I('why did my pension not come'), 'remedy');
+  assert.equal(I('पीएम किसान की किस्त क्यों रुकी है'), 'remedy');
+});
+
+test('more natural phrasings', () => {
+  const I = (s) => NLU.classify(s).intent;
+  const cases = [
+    ['इस बार राशन कम मिला', 'report_gap'], ['dealer ne 5 kilo kam diya', 'report_gap'], ['राशन वाले ने पूरा राशन नहीं दिया', 'report_gap'],
+    ['meri pension kab aayegi', 'check_one'], ['mera paisa nahi aaya', 'report_gap'], ['नरेगा की मजदूरी अभी तक नहीं मिली', 'report_gap'],
+    ['मेरे खाते में पैसे आए या नहीं', 'check_all'], ['sab batao', 'check_all'], ['shikayat darj karo', 'complaint'],
+    ['मेरी शिकायत कहां तक पहुंची', 'complaint_status'], ['helpline number kya hai', 'helpline'], ['ना जी', 'no'],
+    ['my wages are pending', 'report_gap'], ['I did not get my pension', 'report_gap'], ['did my pension come', 'check_one'],
+    ['why is my ration less', 'remedy'], ['ration kam kyu mila', 'remedy']
+  ];
+  for (const [s, want] of cases) assert.equal(I(s), want, s);
+});

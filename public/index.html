@@ -19,13 +19,15 @@
     </div>
     <div class="badges">
       <span class="badge">Voice-first</span>
-      <span class="badge">Hindi · Marwari · Bhojpuri · English</span>
-      <span class="badge ok">No API keys needed</span>
+      <span class="badge">11 Indian languages · Marwari &amp; Bhojpuri dialects</span>
+      <span class="badge ok">Sarvam AI speech · translation · voice</span>
+      <a class="badge link-ghost" href="/about.html">About Hisaab</a>
       <a class="badge link" href="/officials.html" target="_blank" rel="noopener">Officials' view →</a>
     </div>
   </header>
 
   <div id="banner" class="banner" hidden></div>
+  <div id="backdrop" class="backdrop" hidden></div>
 
   <main class="layout">
     <!-- ============ Caller's phone ============ -->
@@ -33,13 +35,19 @@
       <div class="phone">
         <div class="phone-top">
           <span id="callStatus">Hisaab helpline</span>
-          <span id="callTimer" class="timer">00:00</span>
+          <span class="right">
+            <select id="langSel" class="lang-sel" aria-label="Language / भाषा" title="Language / भाषा"></select>
+            <span id="callTimer" class="timer">00:00</span>
+            <button id="tryBtn" class="expand-btn try-btn" type="button" aria-expanded="false" title="Test numbers and things to say">📋 <span class="lbl">Try it ▾</span></button>
+            <button id="expandBtn" class="expand-btn" type="button" aria-pressed="false" title="Expand to tablet view (Esc to close)">⤢ <span class="lbl">Tablet view</span></button>
+          </span>
         </div>
 
+        <div id="tryPop" class="try-pop" hidden></div>
         <div id="idleScreen" class="idle-screen">
           <div class="idle-icon" aria-hidden="true">📞</div>
-          <p class="idle-hi">हिसाब हेल्पलाइन</p>
-          <p class="idle-en">Ask about ration, pension, PM Kisan and MGNREGA — in your own language.</p>
+          <p class="idle-hi" id="idleHi">हिसाब हेल्पलाइन</p>
+          <p class="idle-en" id="idleEn">Ask about ration, pension, PM Kisan and MGNREGA — in your own language.</p>
           <button id="startBtn" class="call-btn" type="button">कॉल करें · Start call</button>
           <p class="hint">Works best in Chrome or Edge. Allow the microphone when asked.</p>
         </div>
@@ -59,11 +67,16 @@
             </div>
           </div>
 
+          <form id="simForm" class="type-row" hidden>
+            <input id="simText" type="text" placeholder="Type what you would say… / बोलने की जगह यहाँ लिखें" autocomplete="off" aria-label="Type what you would say">
+            <button type="submit">➤</button>
+          </form>
           <div class="controls">
             <button id="micBtn" class="mic" type="button" aria-label="Speak">
               <span class="mic-icon" aria-hidden="true">🎙️</span>
             </button>
             <span id="micLabel" class="mic-label">Tap to speak</span>
+            <button id="typeBtn" class="type-btn" type="button" aria-label="Type instead of speaking" title="Type instead of speaking">⌨️</button>
             <button id="endBtn" class="end-btn" type="button" aria-label="End call">कॉल बंद · End</button>
           </div>
         </div>
@@ -77,12 +90,19 @@
         <ol class="steps">
           <li>Press <b>Start call</b> and say: <i>“इस महीने घर में क्या-क्या आना था?”</i></li>
           <li>Say a test card number below, digit by digit. Say <i>“हाँ”</i> when it is read back.</li>
-          <li>Say the head of family's name. Then try <i>“मुझे सिर्फ़ 30 किलो मिला”</i>.</li>
+          <li>Say the head of family's name. Then try what's in the last column.</li>
         </ol>
-        <table class="callers">
+        <p class="rule" style="margin:0 0 8px">No microphone? Press ⌨️ on the phone and type instead. Any card works in English too.</p>
+        <table class="callers collapsed" id="callersTable">
           <thead><tr><th>Test card number</th><th>Head of family</th><th>What to try</th></tr></thead>
           <tbody id="callers"></tbody>
         </table>
+        <button id="moreCallers" class="more-btn" type="button" aria-expanded="false">Show all test families ▾</button>
+      </div>
+
+      <div class="card">
+        <h2>Household records <small>— what Hisaab checked against, shown only after the card + name check</small></h2>
+        <div id="records" class="records muted">Not verified yet.</div>
       </div>
 
       <div class="card">
@@ -100,6 +120,22 @@
           <span class="meter big"><span id="micTestBar"></span></span>
           <span id="micTestMsg" class="muted"></span>
         </div>
+        <div id="lastRec" class="lastrec" hidden>
+          <b>Last recording sent to Sarvam:</b> <span id="lastRecInfo"></span>
+          <audio id="lastRecAudio" controls preload="none"></audio>
+          <div>Sarvam returned: <span id="lastRecText">…</span></div>
+        </div>
+        <label class="toggle">Caller's state
+          <select id="stateSel">
+            <option value="RJ">Rajasthan</option>
+            <option value="TN">Tamil Nadu</option>
+            <option value="UP">Uttar Pradesh</option>
+            <option value="MP">Madhya Pradesh</option>
+            <option value="AP">Andhra Pradesh</option>
+            <option value="OT">Other state</option>
+          </select>
+          <span class="muted">Picks the helpline numbers. Once the card is checked, the family's own records decide.</span>
+        </label>
         <label class="toggle"><input id="noiseToggle" type="checkbox"> Play market background noise</label>
         <label class="toggle"><input id="autoListen" type="checkbox" checked> Hands-free (listen automatically after each reply)</label>
         <label class="toggle"><input id="showEn" type="checkbox" checked> Show English subtitles</label>
@@ -108,44 +144,11 @@
           <dt>Sarvam AI</dt><dd id="sarvamStatus">checking…</dd>
           <dt>Browser recognition</dt><dd id="srStatus">checking…</dd>
           <dt>Voice</dt><dd id="ttsStatus">checking…</dd>
-          <dt>API keys</dt><dd>None needed. Sarvam is optional (SARVAM_API_KEY on the server).</dd>
+          <dt>Keys</dt><dd>Starts without any key (browser speech). With the Sarvam key on the server: better Indian-language speech recognition, translation for 11 languages, and Sarvam's voice.</dd>
         </dl>
       </div>
 
-      <div class="card">
-        <h2>What the system understood</h2>
-        <dl class="live">
-          <dt>Heard</dt><dd id="dHeard">—</dd>
-          <dt>Confidence</dt><dd><span class="meter"><span id="dConfBar"></span></span> <span id="dConf">—</span></dd>
-          <dt>Language</dt><dd id="dLang">—</dd>
-          <dt>Dialect words mapped</dt><dd id="dDialect">—</dd>
-          <dt>Intent</dt><dd id="dIntent">—</dd>
-          <dt>Schemes</dt><dd id="dSchemes">—</dd>
-          <dt>Amount</dt><dd id="dQty">—</dd>
-          <dt>Step</dt><dd id="dState">—</dd>
-        </dl>
-        <div id="lastRec" class="lastrec" hidden>
-          <b>Last recording sent to Sarvam:</b> <span id="lastRecInfo"></span>
-          <audio id="lastRecAudio" controls preload="none"></audio>
-          <div>Sarvam returned: <span id="lastRecText">…</span></div>
-        </div>
-        <p class="rule">Rule: card numbers, amounts and names are always read back. Anything below 75% confidence is asked again instead of guessed.</p>
-      </div>
 
-      <div class="card">
-        <h2>Household records <small>(shown only after card + name check)</small></h2>
-        <div id="records" class="records muted">Not verified yet.</div>
-      </div>
-
-      <div class="card">
-        <h2>No microphone? Type what the caller says</h2>
-        <form id="simForm" class="sim">
-          <input id="simText" type="text" placeholder="e.g. मेरी पेंशन आई कि नहीं" autocomplete="off" aria-label="What the caller says">
-          <label class="conf">Confidence <input id="simConf" type="range" min="0" max="100" value="90"> <span id="simConfVal">0.90</span></label>
-          <button type="submit">Send</button>
-        </form>
-        <div class="chips" id="chips"></div>
-      </div>
     </section>
   </main>
 
@@ -153,6 +156,7 @@
 
   <script src="/js/nlu.js"></script>
   <script src="/js/dialog.js"></script>
+  <script src="/js/i18n.js"></script>
   <script src="/js/voice.js"></script>
   <script src="/js/app.js"></script>
 </body>

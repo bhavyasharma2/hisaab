@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hisaab — check your welfare benefits by voice</title>
+<meta name="description" content="Hisaab is a voice helpline that tells a family, in their own language, whether they got everything they were owed under ration, pension, PM Kisan and MGNREGA — and files a complaint by voice when something is missing.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { --ink:#14213d; --muted:#5c6680; --line:#dbe2ef; --bg:#e8eef8; --brand:#2546a8; --brand-ink:#172f78; --soft:#e3e9fa; --mari:#f2a20c; --mari-soft:#fff1d6; --gap:#b42318; --ok:#13795b; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; color: var(--ink); font-family: "Segoe UI", "Noto Sans", "Noto Sans Devanagari", system-ui, sans-serif; line-height: 1.5;
+  background-color: var(--bg); background-image: radial-gradient(rgba(37,70,168,.09) 1px, transparent 1px); background-size: 18px 18px; }
+a { color: inherit; }
+.wrap { max-width: 1160px; margin: 0 auto; padding: 0 28px; }
+nav { position: sticky; top: 0; z-index: 10; background: rgba(23,47,120,.96); backdrop-filter: blur(6px); box-shadow: 0 2px 0 var(--mari); }
+nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+.brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; font-weight: 800; font-size: 20px; }
+.logo { width: 38px; height: 38px; border-radius: 11px; background: var(--mari); color: var(--brand-ink); display: grid; place-items: center; font-size: 19px; font-weight: 800; }
+nav .links { display: flex; gap: 22px; align-items: center; }
+nav .links a { color: #d6def7; text-decoration: none; font-size: 15px; }
+nav .links a:hover { color: #fff; }
+.btn { display: inline-block; text-decoration: none; font-weight: 700; border-radius: 999px; padding: 13px 24px; font-size: 16px; }
+.btn.primary { background: var(--mari); color: var(--brand-ink); box-shadow: 0 5px 0 #c27f00; }
+.btn.primary:active { transform: translateY(3px); box-shadow: 0 2px 0 #c27f00; }
+.btn.ghost { border: 2px solid var(--brand); color: var(--brand); background: #fff; }
+nav .btn { padding: 9px 16px; font-size: 14px; box-shadow: 0 3px 0 #c27f00; }
+
+.hero { background: linear-gradient(120deg, #172f78 0%, #2546a8 65%, #3a5fcf 100%); color: #fff; overflow: hidden; }
+.hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; align-items: end; gap: 20px; min-height: 520px; }
+.hero h1 { font-size: 58px; line-height: 1.04; margin: 0 0 18px; letter-spacing: -1px; }
+.hero h1 span { color: #ffd77a; }
+.hero p { font-size: 20px; color: #d6def7; max-width: 560px; margin: 0 0 26px; }
+.hero .copy { padding: 70px 0 80px; }
+.hero .cta { display: flex; gap: 14px; flex-wrap: wrap; }
+.hero .cta .ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.hero .art { position: relative; display: flex; justify-content: center; }
+.hero .art svg { display: block; }
+.hero .speech { position: absolute; top: 40px; left: -10px; background: #fff; color: var(--ink); padding: 12px 18px; border-radius: 20px; border-bottom-right-radius: 6px; font-size: 19px; box-shadow: 0 10px 24px rgba(0,0,0,.2); font-family: "Noto Sans Devanagari", "Segoe UI", sans-serif; }
+.pill { display: inline-block; font-size: 13px; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); margin-bottom: 18px; }
+
+section { padding: 76px 0; }
+.kick { font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #c27f00; margin: 0 0 8px; }
+h2 { font-size: 38px; line-height: 1.12; margin: 0 0 14px; color: var(--brand-ink); letter-spacing: -.5px; }
+h2 em { font-style: normal; background: linear-gradient(transparent 62%, #ffd77a 62%); }
+.lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0 0 34px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 22px 24px; box-shadow: 0 2px 0 #d6deef; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.stat b { display: block; font-size: 46px; color: var(--brand); line-height: 1; letter-spacing: -1px; }
+.stat span { color: var(--muted); font-size: 16px; }
+.src { font-size: 12.5px; color: #7a839b; margin-top: 14px; }
+
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
+.step .n { width: 36px; height: 36px; border-radius: 50%; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 800; margin-bottom: 10px; }
+.step h3 { margin: 0 0 4px; font-size: 18px; }
+.step p { margin: 0; font-size: 15px; color: var(--muted); font-family: "Noto Sans Devanagari", "Segoe UI", sans-serif; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+.chat { display: flex; flex-direction: column; gap: 10px; }
+.b { max-width: 88%; padding: 11px 16px; border-radius: 18px; font-size: 17px; font-family: "Noto Sans Devanagari", "Segoe UI", sans-serif; }
+.b.bot { align-self: flex-start; background: #fff; border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+.b.you { align-self: flex-end; background: var(--mari-soft); border: 1px solid #f6d999; border-bottom-right-radius: 5px; }
+.b small { display: block; color: var(--muted); font-size: 13px; margin-top: 3px; font-family: "Segoe UI", sans-serif; }
+ul.ticks { list-style: none; padding: 0; margin: 0; }
+ul.ticks li { padding-left: 32px; position: relative; margin-bottom: 12px; font-size: 17px; }
+ul.ticks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--soft); color: var(--brand); font-weight: 800; display: grid; place-items: center; font-size: 13px; }
+
+.scripts { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 26px; }
+.scripts span { font-size: 26px; font-weight: 700; color: var(--brand-ink); background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 6px 16px;
+  font-family: "Nirmala UI", "Noto Sans Bengali", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Gujarati", "Noto Sans Gurmukhi", "Noto Sans Oriya", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Devanagari", "Segoe UI", sans-serif; }
+.pipe { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pipe .arr { color: #c27f00; font-size: 24px; font-weight: 800; }
+.pipe div em { display: block; font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #c27f00; margin-top: 6px; }
+.pipe div.core em { color: #ffd77a; }
+.pipe div { flex: 1; min-width: 140px; align-self: stretch; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 14px; text-align: center; font-weight: 700; font-size: 15px; }
+.pipe div i { display: block; font-style: normal; font-size: 26px; }
+.pipe div.core { background: var(--brand-ink); color: #fff; border-color: var(--brand-ink); }
+
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #e6ebf5; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #7a839b; }
+tr.flag td { background: #fdf1f0; }
+.tag { font-size: 11px; font-weight: 800; color: #fff; background: var(--gap); border-radius: 999px; padding: 2px 8px; margin-left: 6px; }
+
+.built { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.built h3 { margin: 0 0 6px; font-size: 18px; color: var(--brand-ink); }
+.built p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+.closing { background: linear-gradient(120deg, #172f78 0%, #2546a8 100%); color: #fff; text-align: center; padding: 70px 0 0; overflow: hidden; }
+.closing h2 { color: #fff; font-size: 40px; }
+.closing p { color: #d6def7; font-size: 19px; margin: 0 auto 26px; max-width: 640px; }
+.closing .people { display: flex; justify-content: center; align-items: flex-end; margin-top: 36px; }
+footer { background: #0b1630; color: #8f9bbd; font-size: 13.5px; padding: 22px 0; }
+footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+  .hero .wrap, .split { grid-template-columns: 1fr; }
+  .hero h1 { font-size: 42px; }
+  .hero .copy { padding: 50px 0 10px; }
+  .steps { grid-template-columns: 1fr 1fr; }
+  .stats, .built { grid-template-columns: 1fr; }
+  .pipe .arr { display: none; }
+  nav .links a:not(.btn) { display: none; }
+  h2 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <a class="brand" href="/about.html"><span class="logo">हि</span> Hisaab</a>
+  <div class="links">
+    <a href="#how">How it works</a><a href="#languages">Languages</a><a href="#officials">For officials</a>
+    <a class="btn primary" href="/">Try the demo →</a>
+  </div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <div class="copy">
+    <span class="pill">Voice-first · 11 Indian languages · Built in Rajasthan</span>
+    <h1>Check what your family was owed. <span>Just by asking.</span></h1>
+    <p>Hisaab is a voice helpline for ration, pension, PM Kisan and MGNREGA. A family calls, asks in their own language, and hears what was due, what the records say, and what's missing. When something is short, Hisaab files the complaint by voice.</p>
+    <div class="cta"><a class="btn primary" href="/">Try the demo →</a><a class="btn ghost" href="/officials.html">Officials' view</a></div>
+  </div>
+  <div class="art">
+    <div class="speech">इस महीने घर में क्या-क्या आना था?</div>
+    <svg viewBox="0 0 220 300" style="width:341.0px;height:465.0px"><path d="M66 150 Q110 132 154 150 L176 300 L44 300 Z" fill="#f2a20c"/><path d="M70 152 L98 142 L170 300 L140 300 Z" fill="#2546a8"/><path d="M44 300 L176 300 L174 288 L46 288 Z" fill="#2546a8"/><rect x="100" y="122" width="20" height="24" rx="6" fill="#b9784f"/><path d="M76 100 Q74 54 110 52 Q148 54 144 100 Q140 74 110 72 Q80 74 76 100Z" fill="#c9cfdb"/><circle cx="142" cy="70" r="13" fill="#c9cfdb"/><circle cx="110" cy="100" r="32" fill="#b9784f"/><circle cx="99" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><circle cx="121" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><line x1="107" y1="103" x2="113" y2="103" stroke="#14213d" stroke-width="2.6"/><circle cx="99" cy="104" r="2.3" fill="#14213d"/><circle cx="121" cy="104" r="2.3" fill="#14213d"/><path d="M102 116 Q110 123 118 116" stroke="#14213d" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="110" cy="91" r="2.8" fill="#c2502e"/><path d="M152 160 Q186 162 166 118" stroke="#b9784f" stroke-width="15" fill="none" stroke-linecap="round"/><path d="M146 152 Q172 156 178 176" stroke="#2546a8" stroke-width="22" fill="none" stroke-linecap="round"/><rect x="150" y="80" width="17" height="32" rx="4" fill="#14213d" transform="rotate(14 158 96)"/><circle cx="164" cy="116" r="9" fill="#b9784f"/><path d="M180 78 Q190 90 182 104" stroke="#f2a20c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M190 70 Q205 90 192 112" stroke="#f2a20c" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
+  </div>
+</div></header>
+
+<section><div class="wrap">
+  <p class="kick">The problem</p>
+  <h2>Welfare reaches crores of families. <em>Few can check it.</em></h2>
+  <p class="lead">If the ration dealer hands over 30 kg instead of 35, or the pension doesn't arrive, most families never find out. The records exist, but behind portals that need reading, typing, OTPs and captchas.</p>
+  <div class="stats">
+    <div class="card stat"><b>~80 crore</b><span>people on the ration system, across 20.55 crore ration cards</span></div>
+    <div class="card stat"><b>9.4 crore</b><span>farmers paid in the June 2026 PM Kisan instalment</span></div>
+    <div class="card stat"><b>~28%</b><span>of PDS grain estimated not to reach beneficiaries (ICRIER; disputed by the food ministry)</span></div>
+  </div>
+  <p class="src">Sources: DD India (Jan 2026); PIB, 23rd PM-KISAN instalment (June 2026); ICRIER policy brief (Nov 2024).</p>
+</div></section>
+
+<section id="how" style="padding-top:20px"><div class="wrap">
+  <p class="kick">How it works</p>
+  <h2>One call. <em>Five steps.</em></h2>
+  <p class="lead">No app to learn, nothing to read or type. In the full version it works on any basic phone.</p>
+  <div class="steps">
+    <div class="card step"><div class="n">1</div><h3>Ask</h3><p>“इस महीने घर में क्या-क्या आना था?”</p></div>
+    <div class="card step"><div class="n">2</div><h3>Card number</h3><p>Read back digit by digit: “4 7 2, 9 1 5, 3 0 6 8 — सही है?”</p></div>
+    <div class="card step"><div class="n">3</div><h3>Name check</h3><p>Nothing is revealed until the card and the head of family's name match.</p></div>
+    <div class="card step"><div class="n">4</div><h3>Full account</h3><p>Every scheme: what was due, what records show, what's missing, and why.</p></div>
+    <div class="card step"><div class="n">5</div><h3>Complaint</h3><p>Filed by voice, number read out, right helpline given, slip to print.</p></div>
+  </div>
+</div></section>
+
+<section><div class="wrap split">
+  <div>
+    <p class="kick">What makes it different</p>
+    <h2>It <em>never guesses</em> silently.</h2>
+    <p class="lead" style="margin-bottom:22px">Speech tools often mishear Indian accents without telling you. For a card number or a pension amount, a silent mistake costs a family real money. So Hisaab:</p>
+    <ul class="ticks">
+      <li>reads back every card number, amount and name before acting</li>
+      <li>fixes one digit by position: “तीसरा नंबर 5 नहीं 9 है”</li>
+      <li>asks an either-or question when unsure, instead of guessing</li>
+      <li>never matches an unknown card to the closest record</li>
+      <li>understands Marwari and Bhojpuri words like कित्तो, म्हारो, भइल, कोनी</li>
+      <li>offers the keypad when it's too noisy to hear</li>
+    </ul>
+  </div>
+  <div class="card chat">
+    <div class="b bot">आपने बोला — 4 7 5, 9 1 5, 3 0 6 8। सही है?<small>You said 4 7 5… Is that correct?</small></div>
+    <div class="b you">नहीं, तीसरा नंबर 5 नहीं 2 है</div>
+    <div class="b bot">आपने बोला — 4 7 2, 9 1 5, 3 0 6 8। सही है?</div>
+    <div class="b you">हाँ। मुझे सिर्फ़ 30 किलो मिला।</div>
+    <div class="b bot">आपको 5 किलो कम मिला। पर रिकॉर्ड में 35 किलो दिया गया दिखाया है। क्या मैं शिकायत लिख दूँ?<small>5 kg short, but the records claim 35 kg was given. Shall I file a complaint?</small></div>
+    <div class="b you">विधवा पेंशन क्यों नहीं आई?</div>
+    <div class="b bot">आम कारण: सालाना सत्यापन बाकी। ई-मित्र पर करवाइए, 181 पर बात कीजिए।<small>Usually the yearly verification is pending. Get it done at e-Mitra, or call 181.</small></div>
+  </div>
+</div></section>
+
+<section id="languages" style="padding-top:20px"><div class="wrap">
+  <p class="kick">Built for India's languages</p>
+  <h2>Speak <em>your</em> language. Hear it back.</h2>
+  <p class="lead">Pick a language and the whole call switches: what you say, what you hear and what you see. Underneath, the same engine and the same read-back rules run in Hindi.</p>
+  <div class="scripts"><span>हिन्दी</span><span>বাংলা</span><span>தமிழ்</span><span>తెలుగు</span><span>ગુજરાતી</span><span>ਪੰਜਾਬੀ</span><span>ଓଡ଼ିଆ</span><span>ಕನ್ನಡ</span><span>മലയാളം</span><span>मराठी</span><span>English</span></div>
+  <div class="pipe">
+    <div><i>🎙️</i>Caller speaks Tamil<em>Caller</em></div>
+    <span class="arr">→</span>
+    <div><i>📝</i>Speech to text<em>Sarvam AI</em></div>
+    <span class="arr">→</span>
+    <div><i>🔁</i>Translated to Hindi<em>Sarvam AI</em></div>
+    <span class="arr">→</span>
+    <div class="core"><i>✅</i>Checks records, reads back numbers, files complaints<em>Hisaab's engine</em></div>
+    <span class="arr">→</span>
+    <div><i>🔊</i>Reply spoken in Tamil<em>Sarvam AI</em></div>
+  </div>
+  <p class="src" style="font-size:14px">The dark step is Hisaab's own engine: the same one for every language, so the same safety rules apply whether you speak Hindi or Tamil.</p>
+</div></section>
+
+<section id="officials"><div class="wrap split">
+  <div class="card" style="padding:14px 20px">
+    <table>
+      <tr><th>Ration shop</th><th>Short-ration complaints</th><th>kg short</th></tr>
+      <tr class="flag"><td><b>Fair Price Shop 7, Kalwar</b><span class="tag">INSPECT</span></td><td>5</td><td>27 kg</td></tr>
+      <tr><td>Fair Price Shop 9, Amer</td><td>2</td><td>9 kg</td></tr>
+      <tr><td>Fair Price Shop 4, Sanganer</td><td>1</td><td>5 kg</td></tr>
+    </table>
+  </div>
+  <div style="display:flex;gap:16px;align-items:flex-end">
+    <div>
+      <p class="kick">For officials</p>
+      <h2>Every call shows <em>where ration goes missing</em>.</h2>
+      <p class="lead" style="margin-bottom:18px">Complaints are grouped by ration shop. When several families report less than a shop's records claim, the shop is flagged for inspection. Card numbers are masked, caller names never appear, and a caller's identity is never shared with the dealer.</p>
+      <a class="btn ghost" href="/officials.html">Open the officials' view</a>
+    </div>
+    <div style="flex-shrink:0"><svg viewBox="0 0 220 300" style="width:209.0px;height:285.0px"><path d="M64 150 Q110 134 156 150 L166 300 L54 300 Z" fill="#2546a8"/><path d="M98 146 L110 166 L122 146 Z" fill="#ffffff"/><rect x="100" y="122" width="20" height="24" rx="6" fill="#c98d63"/><path d="M78 92 Q76 60 110 58 Q144 60 142 92 Q134 76 110 76 Q88 76 78 92Z" fill="#2b2320"/><circle cx="110" cy="100" r="32" fill="#c98d63"/><circle cx="99" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><circle cx="121" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><line x1="107" y1="103" x2="113" y2="103" stroke="#14213d" stroke-width="2.6"/><circle cx="99" cy="104" r="2.3" fill="#14213d"/><circle cx="121" cy="104" r="2.3" fill="#14213d"/><path d="M102 116 Q110 123 118 116" stroke="#14213d" stroke-width="2.6" fill="none" stroke-linecap="round"/><rect x="72" y="182" width="62" height="82" rx="6" fill="#a86b3c"/><rect x="79" y="192" width="48" height="66" rx="3" fill="#ffffff"/><rect x="92" y="177" width="22" height="10" rx="3" fill="#7d4f2b"/><path d="M86 206 H120 M86 218 H120 M86 230 H110" stroke="#c7cfdf" stroke-width="3"/><path d="M86 244 l5 5 l9 -11" stroke="#13795b" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="74" cy="226" r="9" fill="#c98d63"/><circle cx="134" cy="214" r="9" fill="#c98d63"/></svg></div>
+  </div>
+</div></section>
+
+<section style="padding-top:20px"><div class="wrap">
+  <p class="kick">How it's built</p>
+  <h2>Every piece has a <em>fallback</em>.</h2>
+  <div class="built">
+    <div class="card"><h3>🎙️ Sarvam AI</h3><p>Speech recognition tuned for Indian accents and dialects, primed with scheme and family names. Translation and a natural voice for 11 languages.</p></div>
+    <div class="card"><h3>🧭 Works without a key</h3><p>Falls back to the browser's free speech recognition automatically, even mid-call. Keypad and typing when there's no microphone or too much noise.</p></div>
+    <div class="card"><h3>🧠 Rules, not guesses</h3><p>Understanding uses our own language rules, so there's no per-call AI cost and nothing is ever invented. Every fact comes from the records.</p></div>
+  </div>
+</div></section>
+
+<section class="closing">
+  <div class="wrap">
+    <h2>Welfare only works if people can check it.</h2>
+    <p>Hisaab lets anyone check, just by asking. We're starting in Rajasthan, where the Jan Soochna portal already makes the records public.</p>
+    <a class="btn primary" href="/">Try the demo →</a>
+    <div class="people"><svg viewBox="0 0 220 300" style="width:198.0px;height:270.0px"><path d="M66 150 Q110 134 154 150 L168 300 L52 300 Z" fill="#c2502e"/><rect x="100" y="122" width="20" height="24" rx="6" fill="#c98d63"/><path d="M74 100 Q72 56 110 52 Q148 56 146 100 Q140 72 110 70 Q80 72 74 100Z" fill="#2b2320"/><circle cx="110" cy="100" r="32" fill="#c98d63"/><circle cx="99" cy="104" r="2.3" fill="#14213d"/><circle cx="121" cy="104" r="2.3" fill="#14213d"/><path d="M102 116 Q110 123 118 116" stroke="#14213d" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="110" cy="91" r="2.8" fill="#c2502e"/><path d="M70 104 Q64 52 110 46 Q156 52 150 104 L158 170 Q150 150 142 150 Q146 80 110 76 Q74 80 78 150 Q70 150 62 170 Z" fill="#13795b" opacity=".92"/><circle cx="80" cy="118" r="3" fill="#f2a20c"/><circle cx="140" cy="118" r="3" fill="#f2a20c"/></svg><svg viewBox="0 0 220 300" style="width:220.0px;height:300.0px"><path d="M66 150 Q110 132 154 150 L176 300 L44 300 Z" fill="#f2a20c"/><path d="M70 152 L98 142 L170 300 L140 300 Z" fill="#2546a8"/><path d="M44 300 L176 300 L174 288 L46 288 Z" fill="#2546a8"/><rect x="100" y="122" width="20" height="24" rx="6" fill="#b9784f"/><path d="M76 100 Q74 54 110 52 Q148 54 144 100 Q140 74 110 72 Q80 74 76 100Z" fill="#c9cfdb"/><circle cx="142" cy="70" r="13" fill="#c9cfdb"/><circle cx="110" cy="100" r="32" fill="#b9784f"/><circle cx="99" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><circle cx="121" cy="103" r="8.5" fill="#ffffff55" stroke="#14213d" stroke-width="2.6"/><line x1="107" y1="103" x2="113" y2="103" stroke="#14213d" stroke-width="2.6"/><circle cx="99" cy="104" r="2.3" fill="#14213d"/><circle cx="121" cy="104" r="2.3" fill="#14213d"/><path d="M102 116 Q110 123 118 116" stroke="#14213d" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="110" cy="91" r="2.8" fill="#c2502e"/></svg><svg viewBox="0 0 220 300" style="width:198.0px;height:270.0px"><path d="M64 150 Q110 134 156 150 L168 300 L52 300 Z" fill="#f5f2ea" stroke="#e1dac8" stroke-width="2"/><line x1="110" y1="150" x2="110" y2="205" stroke="#d8cfba" stroke-width="2.5"/><path d="M66 152 L96 144 L120 300 L94 300 Z" fill="#13795b"/><path d="M72 170 L102 166 M76 200 L106 196 M80 230 L110 226" stroke="#0e5e46" stroke-width="3"/><rect x="100" y="122" width="20" height="24" rx="6" fill="#8d5a3b"/><circle cx="110" cy="100" r="32" fill="#8d5a3b"/><circle cx="99" cy="104" r="2.3" fill="#14213d"/><circle cx="121" cy="104" r="2.3" fill="#14213d"/><path d="M96 117 Q103 111 110 116 Q117 111 124 117 Q117 121 110 118 Q103 121 96 117Z" fill="#2b2320"/><path d="M104 123 Q110 126 116 123" stroke="#14213d" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M74 92 Q72 56 110 52 Q150 54 146 92 Q130 78 110 80 Q90 78 74 92Z" fill="#c2502e"/><path d="M80 80 Q110 66 140 80 M84 70 Q110 58 136 70" stroke="#a03f22" stroke-width="3" fill="none"/><path d="M144 82 Q160 92 152 118" stroke="#c2502e" stroke-width="9" fill="none" stroke-linecap="round"/></svg></div>
+  </div>
+</section>
+
+<footer><div class="wrap">
+  <span>Hisaab · India Runs on Voice hackathon · Theme: public infrastructure and civic services</span>
+  <span>Prototype with sample data. <a href="/">Demo</a> · <a href="/officials.html">Officials' view</a></span>
+</div></footer>
+
+</body>
+</html>

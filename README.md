@@ -12,21 +12,25 @@ India Runs on Voice hackathon · Round 2 · Theme: Public infrastructure and civ
 docker compose up --build
 ```
 
-Then open **http://localhost:3000** in **Chrome or Edge** and allow the microphone.
+Then open **http://localhost:3000** in **Chrome or Edge** and allow the microphone. The product page is at **http://localhost:3000/about.html**.
 
 - No API keys. No `.env` file needed (`.env.example` lists the optional settings).
 - **Optional: Sarvam AI speech recognition.** Run `SARVAM_API_KEY=your_key docker compose up --build` (or put the key in `.env` when running with Node). The settings panel switches to Sarvam automatically. Without a key, the panel shows "Key not set" and the browser's recognition is used.
 - Without Docker: `node server.js` (Node 18 or newer, no `npm install` needed: there are no dependencies).
 - Speech recognition uses the browser's built-in Web Speech API, which needs an internet connection in Chrome/Edge.
-- No microphone, or using Firefox/Safari? Use **"Type what the caller says"** in the right-hand panel. It drives exactly the same conversation.
+- No microphone, or using Firefox/Safari? Press **⌨️** on the phone and type instead. It drives exactly the same conversation. The **📋 Try it** button on the phone lists the test numbers and things to say.
 
 ## Try this call
 
-| Test card number | Head of family | What to try |
-|---|---|---|
-| 472 915 3068 | कमला देवी (Kamla Devi) | Records say 35 kg ration given. Say you only got 30. |
-| 618 302 7451 | रमेश मीणा (Ramesh Meena) | MGNREGA wages pending. Ask "मेरी शिकायत का क्या हुआ?" |
-| 305 671 8294 | फातिमा बानो (Fatima Bano) | PM Kisan on hold (e-KYC). Ration short in the records. |
+| Test card number | Head of family | Language | What to try |
+|---|---|---|---|
+| 472 915 3068 | कमला देवी (Kamla Devi) | Hindi | Records say 35 kg given: say "मुझे सिर्फ़ 30 किलो मिला". Ask "विधवा पेंशन क्यों नहीं आई?" |
+| 618 302 7451 | रमेश मीणा (Ramesh Meena) | Hindi | MGNREGA wages pending. Ask "मेरी शिकायत का क्या हुआ?" |
+| 305 671 8294 | Senthil Kumar (Pollachi, Tamil Nadu) | English | "I was given 15 kg but 20 kg was due." Ask "why is my PM Kisan on hold?" — the helplines read out are Tamil Nadu's (1100), not Rajasthan's |
+| 734 096 8215 | सुरेश गुर्जर (Suresh Gurjar) | Hinglish | MGNREGA not paid at all: "narega ki majdoori nahi mili" |
+| 825 160 3947 | गीता बैरवा (Geeta Bairwa) | Hindi | Everything arrived: try "sab mila" |
+| 916 372 0584 | Abdul Rashid | English | All fine: "did my PM Kisan come?" |
+| 247 813 5096 | प्रकाश जाट (Prakash Jat) | Marwari | "म्हारी पेंशन कोनी आई". PM Kisan held because the bank account is not linked |
 
 1. Press **Start call**. Say: *"इस महीने घर में क्या-क्या आना था?"*
 2. Say the card number digit by digit: *"चार सात दो नौ एक पांच तीन शून्य छह आठ"*. It is read back. Say *"हाँ"*.
@@ -34,7 +38,13 @@ Then open **http://localhost:3000** in **Chrome or Edge** and allow the micropho
 4. Say *"मुझे सिर्फ़ 30 किलो मिला"*. It confirms the 5 kg gap and points out that the records claim 35 kg was given.
 5. Say *"हाँ"* twice. The complaint is read back, filed, and you hear a complaint number digit by digit.
 
-6. A slip appears in the chat: **Complaint slip** opens a printable page with the complaint number, the gap, and the helpline to call if it is not resolved (1967 / 181 for ration, 181 for pension and MGNREGA, 155261 for PM Kisan).
+6. A slip appears in the chat: **Complaint slip** opens a printable page with the complaint number, the gap, and the helpline to call if it is not resolved (1967 for ration and 155261 for PM Kisan everywhere; for pension, MGNREGA and the ration back-up line, the family's own state helpline).
+
+### State-aware helplines
+Each family's record carries its state, so after the card check the helplines and advice match where the caller lives: Rajasthan Sampark 181 and e-Mitra for Rajasthan families, the Tamil Nadu CM Helpline 1100 and e-Sevai centres for Tamil Nadu, and so on (Uttar Pradesh 1076, Madhya Pradesh 181, Andhra Pradesh 1902). Before the card check, **Settings → Caller's state** decides. A state whose number we have not verified gets "your state's CM helpline, or pgportal.gov.in" rather than a guessed number.
+
+### Market background noise
+**Settings → Play market background noise** plays a bazaar made live in the browser with WebAudio (no audio files): distant traffic, about nine people talking around you, a vendor calling out, and random horns, a passing motorbike, a cycle bell and steel utensils. Turn it on to show the speech recognition working through street noise.
 7. Open **Officials' view** (top right). The complaint appears within 5 seconds, grouped under the family's ration shop. Fair Price Shop 7, Kalwar is flagged **Inspect** because several families report less ration than its records claim.
 
 Also try: *"राशन की शिकायत किस नंबर पर करें"*, *"म्हारो राशन कित्तो आयो"* (Marwari), *"हमार शिकायत का भइल"* (Bhojpuri), *"pinshan aayi ki nahi"*, *"did my pension come this month"*, *"तीसरा नंबर 5 नहीं 2 है"* to fix one digit, *"फिर से बोलो"* to hear the last reply again slowly, and the **market noise** switch.
@@ -53,6 +63,15 @@ Speech tools often mishear dialects and say nothing. For a card number or a rati
 - **Understands dialect words** (कित्तो, म्हारो, भइल, आयो, pinshan, rasan, narega…), Hinglish, Devanagari or Roman script, and "double 5". The panel shows every word it mapped.
 - **Replies in English** when the caller mostly speaks English.
 - **No double counting.** A second complaint for the same scheme and month returns the existing complaint number.
+
+## Speak in your own language
+
+The language picker at the top of the phone switches the caller's language: हिन्दी, English, বাংলা, தமிழ், తెలుగు, ગુજરાતી, ਪੰਜਾਬੀ, ଓଡ଼ିଆ, ಕನ್ನಡ, മലയാളം, मराठी.
+
+- The phone's labels (helpline title, buttons, prompts) change instantly, with or without a key.
+- With a Sarvam key, the whole conversation runs in that language: Sarvam transcribes the caller's speech, Sarvam Translate turns it into Hindi, the same conversation engine handles it (same read-back and confirmation rules), and the reply is translated back and spoken with Sarvam's Bulbul voice.
+- Card and complaint numbers keep their digit-by-digit spacing after translation, and digits in Bengali, Tamil, Telugu, Gujarati, Gurmukhi, Odia, Kannada and Malayalam script are understood.
+- Without a key, choosing another language shows a note and the conversation stays in Hindi.
 
 ## Speech engines
 
@@ -77,17 +96,19 @@ How Sarvam mode works: the browser records one utterance (voice-activity detecti
 public/js/nlu.js     Language rules: dialect mapping, digits, amounts, schemes, yes/no, intents, names
 public/js/dialog.js  Conversation engine (state machine). Pure logic, no I/O. Shared by browser and tests.
 public/js/voice.js   Speech in/out: browser recognition, or recording + voice-activity detection for Sarvam; market noise
+public/about.html    Landing page (product overview, links to the demo)
 public/slip.html     Printable complaint slip
 public/officials.html Officials' view: complaints by ration shop, repeat-pattern flags
-src/sarvam.js        Optional Sarvam speech-to-text client (server side, key from env)
+src/sarvam.js        Optional Sarvam client (server side, key from env): speech-to-text, translation, voice
+public/js/i18n.js    Caller languages and the phone screen's labels in 11 languages
 public/js/app.js     Phone screen, keypad, demo panel, conversation loop, barge-in
 src/store.js         Mock records office: card + name check, session tokens, complaints
 server.js            Zero-dependency Node HTTP server: static files + JSON API
 data/households.json Sample households shaped like PDS / NSAP / PM-KISAN / NREGA portal data
-tests/               42 tests: language rules, full conversations, API, Sarvam client (mocked), slip, officials view
+tests/               50 tests: language rules, full conversations, API, Sarvam client (mocked), slip, officials view
 ```
 
-API (JSON): `POST /api/verify-card`, `POST /api/verify-name` (returns a session token), `GET /api/household?token=`, `POST /api/complaints`, `GET /api/complaints?token=`, `GET /api/complaints/slip?id=&token=`, `GET /api/officials/summary`, `POST /api/stt` (audio in, transcript out; 503 "key_not_set" without a Sarvam key), `GET /api/health`, `GET /api/config`.
+API (JSON): `POST /api/verify-card`, `POST /api/verify-name` (returns a session token), `GET /api/household?token=`, `POST /api/complaints`, `GET /api/complaints?token=`, `GET /api/complaints/slip?id=&token=`, `GET /api/officials/summary`, `POST /api/stt?lang=` (audio in, transcript out), `POST /api/translate`, `POST /api/tts` (all three return 503 "key_not_set" without a Sarvam key), `GET /api/health`, `GET /api/config`.
 
 Run tests: `npm test` (Node's built-in test runner, no install).
 

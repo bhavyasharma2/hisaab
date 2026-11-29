@@ -12,6 +12,12 @@
  */
 
 const ENDPOINT = 'https://api.sarvam.ai/speech-to-text';
+const TRANSLATE_ENDPOINT = 'https://api.sarvam.ai/translate';
+const TTS_ENDPOINT = 'https://api.sarvam.ai/text-to-speech';
+
+// Languages a caller can use. Hindi is the engine's own language; the others
+// are translated to Hindi on the way in and back on the way out.
+const LANGS = ['hi-IN', 'en-IN', 'bn-IN', 'ta-IN', 'te-IN', 'gu-IN', 'pa-IN', 'od-IN', 'kn-IN', 'ml-IN', 'mr-IN'];
 const TIMEOUT_MS = 15000;
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024; // ~30 s of opus audio is far below this
 
@@ -21,8 +27,10 @@ function config() {
     key,
     enabled: key.length > 0,
     model: process.env.SARVAM_STT_MODEL || 'saaras:v4',
-    mode: process.env.SARVAM_STT_MODE || 'transcribe',
+    mode: process.env.SARVAM_STT_MODE || 'codemix', // keeps English words in English letters
     language: process.env.SARVAM_STT_LANGUAGE || 'hi-IN',
+    ttsModel: process.env.SARVAM_TTS_MODEL || 'bulbul:v3',
+    ttsSpeaker: process.env.SARVAM_TTS_SPEAKER || 'priya',
     // Hint words can be switched off with SARVAM_KEYTERMS=off
     keyterms: (process.env.SARVAM_KEYTERMS || 'on').toLowerCase() !== 'off'
   };
@@ -42,7 +50,7 @@ function baseKeyterms(store) {
  * @param {string} mime   content type from the browser
  * @returns {Promise<{text, language, languageProbability}>}
  */
-async function transcribe(audio, mime, store) {
+async function transcribe(audio, mime, store, langOverride) {
   const cfg = config();
   if (!cfg.enabled) {
     const e = new Error('key_not_set');
@@ -65,8 +73,9 @@ async function transcribe(audio, mime, store) {
   form.append('file', new Blob([audio], { type }), 'speech.' + ext);
   form.append('model', cfg.model);
   form.append('mode', cfg.mode);
-  form.append('language_code', cfg.language);
-  if (cfg.model === 'saaras:v4' && cfg.keyterms) form.append('keyterms', JSON.stringify(baseKeyterms(store)));
+  const lang = LANGS.includes(langOverride) ? langOverride : cfg.language;
+  form.append('language_code', lang);
+  if (cfg.model === 'saaras:v4' && cfg.keyterms && lang === 'hi-IN') form.append('keyterms', JSON.stringify(baseKeyterms(store)));
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
@@ -102,4 +111,64 @@ async function transcribe(audio, mime, store) {
   };
 }
 
-module.exports = { transcribe, config, baseKeyterms, MAX_AUDIO_BYTES };
+function httpError(message, status, detail) {
+  const e = new Error(message);
+  e.status = status;
+  if (detail) e.detail = detail;
+  return e;
+}
+
+async function postJson(url, body, key) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'api-subscription-key': key, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+    let data = null;
+    let raw = '';
+    try { raw = await res.text(); data = JSON.parse(raw); } catch (e) { /* not JSON */ }
+    return { ok: res.ok, status: res.status, data, raw: raw.slice(0, 300) };
+  } catch (err) {
+    throw httpError(err.name === 'AbortError' ? 'sarvam_timeout' : 'sarvam_unreachable', 502);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Translate text between Indian languages (numbers stay as 0-9). */
+async function translate(text, source, target) {
+  const cfg = config();
+  if (!cfg.enabled) throw httpError('key_not_set', 503);
+  if (!LANGS.includes(source) || !LANGS.includes(target)) throw httpError('bad_language', 400);
+  const input = String(text || '').slice(0, 2000);
+  if (!input.trim() || source === target) return { text: input };
+  const r = await postJson(TRANSLATE_ENDPOINT, {
+    input, source_language_code: source, target_language_code: target,
+    model: 'sarvam-translate:v1', mode: 'formal', numerals_format: 'international'
+  }, cfg.key);
+  if (!r.ok || !r.data || typeof r.data.translated_text !== 'string') throw httpError('sarvam_error_' + r.status, 502, r.raw);
+  return { text: r.data.translated_text };
+}
+
+/** Speak text in an Indian language. Returns base64 WAV. */
+async function speak(text, lang) {
+  const cfg = config();
+  if (!cfg.enabled) throw httpError('key_not_set', 503);
+  if (!LANGS.includes(lang)) throw httpError('bad_language', 400);
+  const t = String(text || '').slice(0, 2400);
+  if (!t.trim()) throw httpError('empty_text', 400);
+  const body = { text: t, model: cfg.ttsModel, speaker: cfg.ttsSpeaker, pace: 0.9, speech_sample_rate: 22050 };
+  // The field name differs between API versions; try the current one first.
+  let r = await postJson(TTS_ENDPOINT, Object.assign({ language_code: lang }, body), cfg.key);
+  if (!r.ok && (r.status === 400 || r.status === 422)) {
+    r = await postJson(TTS_ENDPOINT, Object.assign({ target_language_code: lang }, body), cfg.key);
+  }
+  if (!r.ok || !r.data || !Array.isArray(r.data.audios) || !r.data.audios.length) throw httpError('sarvam_error_' + r.status, 502, r.raw);
+  return { audio: r.data.audios.join(''), mime: 'audio/wav' };
+}
+
+module.exports = { transcribe, translate, speak, config, baseKeyterms, LANGS, MAX_AUDIO_BYTES };

@@ -39,6 +39,7 @@
     'नरेगा': 'मनरेगा', 'मनारेगा': 'मनरेगा',
     // no
     naa: 'nahi', nai: 'nahi', nahin: 'nahi', nhi: 'nahi', nahiin: 'nahi', na: 'nahi',
+    koni: 'nahi', kona: 'nahi', 'कोनी': 'नहीं', 'कोनि': 'नहीं', 'कोन्या': 'नहीं',
     'नहि': 'नहीं', 'नही': 'नहीं', 'ना': 'नहीं', 'नइ': 'नहीं', 'नाहीं': 'नहीं',
     // yes
     ha: 'haan', han: 'haan', haa: 'haan', haanji: 'haan', hanji: 'haan', haanjee: 'haan',
@@ -49,6 +50,13 @@
     'आइल': 'आया', 'आयो': 'आया', 'आई': 'आया', 'आए': 'आया', 'आये': 'आया', 'आयी': 'आया',
     milal: 'mila', milo: 'mila', mile: 'mila', mili: 'mila', milyo: 'mila',
     'मिलल': 'मिला', 'मिली': 'मिला', 'मिले': 'मिला', 'मिल्यो': 'मिला', 'मिलो': 'मिला',
+    // English words that a Hindi speech engine may write in Devanagari ("आई वाज़ गिवन 15 केजी").
+    // Only unambiguous words: "आई" is left out because in Hindi it means "came".
+    'गिवन': 'given', 'गेव': 'gave', 'ड्यू': 'due', 'व्हाई': 'why', 'होल्ड': 'hold', 'वाज': 'was', 'बट': 'but', 'माय': 'my',
+    'ऑन': 'on', 'इज': 'is', 'व्हाट': 'what', 'पेंडिंग': 'pending', 'रिसीव्ड': 'received', 'गॉट': 'got', 'डिड': 'did',
+    'नॉट': 'not', 'यस': 'yes', 'थैंक': 'thank', 'थैंक्स': 'thanks', 'ओनली': 'only', 'मंथ': 'month', 'हाउस': 'house',
+    'रुपीज': 'rupees', 'वेजेस': 'wages', 'स्टेटस': 'status', 'कम': 'कम', 'सिंस': 'since', 'अबाउट': 'about', 'हेल्प': 'help',
+    'केजी': 'kg', 'किलोज': 'kg',
     // only
     sirf: 'sirf', bas: 'bas', khali: 'sirf', 'खाली': 'सिर्फ', 'सिरफ': 'सिर्फ', 'सिर्फ़': 'सिर्फ'
   };
@@ -75,6 +83,9 @@
     if (raw === null || raw === undefined) return { text: '', changes: [] };
     let t = stripMarks(String(raw).toLowerCase());
     t = t.replace(/[०-९]/g, (d) => String(DEV_DIGITS.indexOf(d)));
+    // Bengali, Gurmukhi, Gujarati, Odia, Tamil, Telugu, Kannada, Malayalam digits
+    t = t.replace(/[\u09E6-\u09EF\u0A66-\u0A6F\u0AE6-\u0AEF\u0B66-\u0B6F\u0BE6-\u0BEF\u0C66-\u0C6F\u0CE6-\u0CEF\u0D66-\u0D6F]/g,
+      (d) => String((d.charCodeAt(0) - 0x0966) % 16 % 10));
     t = t.replace(/₹\s*/g, ' rupaye ');
     t = t.replace(/(\d),(\d{3})(?!\d)/g, '$1$2'); // 1,000 -> 1000
     t = t.replace(/(\d)\s*(kg|किलो)/g, '$1 $2'); // 30kg -> 30 kg
@@ -115,7 +126,8 @@
   // ---------------------------------------------------------------- yes / no
   const YES = new Set(['haan', 'yes', 'yeah', 'yep', 'sahi', 'theek', 'thik', 'bilkul', 'ok', 'okay', 'correct', 'right', 'ji', 'sure',
     'हां', 'जी', 'सही', 'ठीक', 'बिल्कुल', 'बिलकुल', 'ओके', 'हम्म']);
-  const NO = new Set(['nahi', 'no', 'nope', 'galat', 'wrong', 'mat', 'नहीं', 'गलत', 'मत', 'नको', 'नाही', 'incorrect']);
+  const NO = new Set(['nahi', 'no', 'nope', 'galat', 'wrong', 'mat', 'नहीं', 'गलत', 'मत', 'नको', 'नाही', 'incorrect',
+    'not', 'never', 'didn', 'didnt', 'don', 'dont', 'haven', 'havent', 'hasn', 'hasnt', 'wasn', 'wasnt']);
   const AFFIRM_PHRASES = ['kar do', 'bhej do', 'likh do', 'kar dijiye', 'bhej dijiye', 'send it', 'go ahead',
     'कर दो', 'भेज दो', 'लिख दो', 'कर दीजिए', 'भेज दीजिए', 'कर दीजिये', 'भेज दीजिये'];
 
@@ -187,6 +199,11 @@
       if (/^\d+$/.test(tok)) v = parseInt(tok, 10);
       else if (Object.prototype.hasOwnProperty.call(NUMBER_WORDS, tok)) {
         if ((tok === 'do' || tok === 'दो') && i > 0 && VERB_BEFORE_DO.has(toks[i - 1])) continue;
+        // Roman "do" is usually the English verb ("what can I do"): only a number before a unit or "hazaar/sau".
+        if (tok === 'do') {
+          const next = toks[i + 1];
+          if (!(next && (KG.has(next) || INR.has(next) || Object.prototype.hasOwnProperty.call(MULTIPLIERS, next)))) continue;
+        }
         if ((tok === 'ek' || tok === 'एक') && i + 1 < toks.length && NOT_DIGIT_AFTER.has(toks[i + 1])) continue;
         if (Object.prototype.hasOwnProperty.call(MULTIPLIERS, tok)) continue; // bare "sau" handled below
         v = NUMBER_WORDS[tok];
@@ -239,9 +256,11 @@
       else if ((t === 'do' || t === 'दो') && !(i > 0 && VERB_BEFORE_DO.has(toks[i - 1]))) digitAt.push({ i, d: '2' });
     });
     if (!digitAt.length) return { position, digit: null };
-    const negIdx = toks.findIndex((t) => NO.has(t));
-    if (negIdx >= 0) {
-      const after = digitAt.find((x) => x.i > negIdx);
+    // "nahi, teesra number 5 nahi 2 hai": the new digit follows the LAST "nahi" that has a digit after it.
+    const negs = [];
+    toks.forEach((t, i) => { if (NO.has(t)) negs.push(i); });
+    for (let k = negs.length - 1; k >= 0; k--) {
+      const after = digitAt.find((x) => x.i > negs[k]);
       if (after) return { position, digit: after.d };
     }
     return { position, digit: digitAt[digitAt.length - 1].d };
@@ -251,7 +270,7 @@
   const SCHEMES = {
     ration: ['ration', 'pds', 'anaj', 'anaaj', 'gehu', 'gehun', 'chawal', 'grain', 'राशन', 'अनाज', 'गेहूं', 'गेहू', 'चावल'],
     pension: ['pension', 'vridha', 'vidhwa', 'widow', 'budhapa', 'पेंशन', 'वृद्धा', 'वृद्धावस्था', 'विधवा', 'बुढ़ापा', 'बुढापा'],
-    pmkisan: ['kisan', 'pmkisan', 'samman', 'nidhi', 'kist', 'installment', 'instalment', 'किसान', 'सम्मान', 'निधि', 'किस्त'],
+    pmkisan: ['kisan', 'pmkisan', 'ekyc', 'kyc', 'केवाईसी', 'ईकेवाईसी', 'samman', 'nidhi', 'kist', 'installment', 'instalment', 'किसान', 'सम्मान', 'निधि', 'किस्त'],
     mgnrega: ['nrega', 'mazdoori', 'majdoori', 'wages', 'wage', 'मनरेगा', 'मजदूरी', 'मज़दूरी', 'दिहाड़ी', 'दिहाडी']
   };
   const SCHEME_LIST = Object.keys(SCHEMES);
@@ -311,15 +330,22 @@
   const EN_WORDS = new Set(['i', 'my', 'me', 'what', 'how', 'much', 'did', 'get', 'got', 'received', 'receive', 'was', 'the', 'a',
     'of', 'this', 'month', 'check', 'has', 'have', 'not', 'yes', 'please', 'want', 'file', 'lodge', 'tell', 'about', 'all',
     'everything', 'it', 'only', 'less', 'come', 'came', 'arrived', 'hello', 'thanks', 'thank', 'you', 'household', 'house',
-    'due', 'happened', 'status', 'repeat', 'again', 'number', 'wrong', 'correct', 'no', 'should', 'were', 'did', 'name']);
+    'due', 'happened', 'status', 'repeat', 'again', 'number', 'wrong', 'correct', 'no', 'should', 'were', 'did', 'name',
+    'why', 'is', 'are', 'on', 'hold', 'pending', 'wages', 'money', 'where', 'which', 'will', 'can', 'do', 'does', 'yet', 'still',
+    'any', 'there', 'our', 'your', 'been', 'given', 'paid', 'complaint', 'complain', 'help', 'yes', 'okay', 'thank', 'thanks', 'and', 'but', 'since', 'for', 'to', 'in']);
   const HI_ROMAN = new Set(['mera', 'meri', 'mujhe', 'kya', 'kyakya', 'hai', 'tha', 'thi', 'nahi', 'haan', 'kitna', 'mila', 'aaya',
     'ghar', 'mein', 'ke', 'ki', 'ka', 'mahine', 'sirf', 'kam', 'bolo', 'boliye', 'shikayat', 'hua', 'kar', 'do', 'bhej', 'aana',
     'phir', 'se', 'dobara', 'sahi', 'galat', 'naam', 'hamara', 'apna', 'theek', 'ji', 'kab', 'kyun']);
 
   /** 'en' when the caller mostly spoke English, otherwise 'hi'. */
   function detectLang(raw) {
-    if (/[ऀ-ॿ]/.test(String(raw || ''))) return 'hi';
     const toks = tokens(raw);
+    if (/[\u0900-\u097F]/.test(String(raw || ''))) {
+      // Devanagari, but mostly English words written in it? Then reply in English.
+      const en = toks.filter((t) => EN_WORDS.has(t)).length;
+      const dev = toks.filter((t) => /[\u0900-\u097F]/.test(t)).length;
+      return en >= 3 && en >= dev ? 'en' : 'hi';
+    }
     let en = 0;
     let hi = 0;
     for (const t of toks) {
@@ -331,15 +357,25 @@
 
   // ---------------------------------------------------------------- intents
   const REPEAT_P = ['phir se', 'dobara', 'repeat', 'again', 'फिर से', 'दोबारा', 'फिर से बोलो', 'once more'];
-  const BYE = new Set(['bye', 'goodbye', 'dhanyavaad', 'dhanyawad', 'shukriya', 'धन्यवाद', 'शुक्रिया', 'अलविदा']);
+  const BYE = new Set(['bye', 'goodbye', 'thanks', 'thank', 'dhanyavaad', 'dhanyawad', 'shukriya', 'धन्यवाद', 'शुक्रिया', 'अलविदा']);
   const BYE_P = ['bas itna', 'bas ho gaya', 'band karo', 'phone rakh', 'that is all', 'thats all', 'बस इतना', 'बस हो गया', 'बंद करो', 'फोन रख'];
   const COMPLAINT = new Set(['shikayat', 'complaint', 'complain', 'शिकायत', 'कंप्लेंट', 'कम्प्लेंट', 'शिकायत']);
   const STATUS_P = ['kya hua', 'status', 'kahan tak', 'क्या हुआ', 'कहां तक', 'स्टेटस'];
   const HELPLINE_W = new Set(['helpline', 'हेल्पलाइन', 'tollfree', 'टोलफ्री']);
-  const HELPLINE_P = ['kahan shikayat', 'kaha shikayat', 'कहां शिकायत', 'कहाँ शिकायत', 'kis number', 'किस नंबर', 'phone number', 'फोन नंबर', 'which number', 'where to complain', 'toll free'];
-  const RECEIVED = new Set(['mila', 'aaya', 'got', 'received', 'get', 'came', 'arrived', 'मिला', 'आया', 'पाया', 'diya', 'दिया']);
+  const HELPLINE_P = ['kahan shikayat', 'kaha shikayat', 'कहां शिकायत', 'कहाँ शिकायत', 'kis number', 'किस नंबर', 'phone number', 'फोन नंबर', 'which number', 'where to complain', 'toll free',
+    'where do i complain', 'where can i complain', 'where should i complain', 'who do i complain to', 'whom to complain', 'who to call', 'number to call', 'kahan complain', 'कहां कंप्लेंट',
+    'शिकायत कहां', 'शिकायत कहाँ', 'शिकायत कहा ', 'shikayat kahan', 'shikayat kaha', 'complaint kahan', 'कंप्लेंट कहां', 'कहाँ करूँ', 'कहां करूं', 'कहाँ करें', 'कहां करें'];
+  const REMEDY_W = new Set(['upaay', 'upay', 'upaye', 'upai', 'उपाय', 'samadhan', 'समाधान', 'solution', 'help', 'madad', 'मदद', 'salah', 'सलाह', 'ilaaj', 'इलाज', 'rasta', 'रास्ता']);
+  const PENDING_W = new Set(['pending', 'baaki', 'baki', 'बाकी', 'बकाया', 'bakaya', 'ruka', 'ruki', 'रुका', 'रुकी', 'atka', 'atki', 'अटका', 'अटकी', 'due']);
+  const MONEY_W = new Set(['paisa', 'paise', 'पैसा', 'पैसे', 'money', 'khata', 'khate', 'खाता', 'खाते', 'account']);
+  const WHY_W = new Set(['kyun', 'kyon', 'kyu', 'kyo', 'kyoon', 'क्यों', 'क्यूं', 'क्यो', 'why', 'kaahe', 'काहे']);
+  const REMEDY_P = ['kya karu', 'kya karun', 'kya karen', 'kya kare', 'kya karna', 'क्या करूं', 'क्या करू', 'क्या करें', 'क्या करे', 'क्या करना',
+    'what can i do', 'what should i do', 'what do i do', 'how to get', 'how do i get', 'how can i get', 'how to do', 'how do i do', 'how to complete', 'steps', 'process', 'procedure',
+    'kaise karaye', 'kaise karwaye', 'kaise karwau', 'kaise hoga', 'कैसे कराएं', 'कैसे करवाएं', 'कैसे करवाऊं', 'कैसे करवाऊँ', 'कैसे होगा', 'कैसे होगी', 'कैसे करें', 'तरीका', 'प्रक्रिया', 'kaise milega', 'kaise milegi', 'कैसे मिलेगा', 'कैसे मिलेगी', 'kaha jau', 'kahan jau', 'कहां जाऊं', 'कहाँ जाऊं'];
+  const RECEIVED = new Set(['mila', 'aaya', 'got', 'received', 'get', 'came', 'arrived', 'given', 'gave', 'give', 'paid', 'only',
+    'मिला', 'आया', 'पाया', 'diya', 'diye', 'दिया', 'दिए', 'दिये', 'paya', 'payo']);
   const QUESTION_P = ['ki nahi', 'ya nahi', 'or not', 'कि नहीं', 'की नहीं', 'या नहीं'];
-  const QUESTION_W = new Set(['kya', 'kitna', 'kab', 'kyun', 'what', 'how', 'when', 'did', 'क्या', 'कितना', 'कब', 'क्यों', 'kyakya', 'क्याक्या']);
+  const QUESTION_W = new Set(['kya', 'kitna', 'kab', 'kyun', 'what', 'how', 'when', 'क्या', 'कितना', 'कब', 'क्यों', 'kyakya', 'क्याक्या']);
   const ALL_W = new Set(['kyakya', 'क्याक्या', 'sab', 'sabhi', 'सब', 'सभी', 'hisaab', 'hisab', 'हिसाब', 'everything', 'all', 'ghar', 'घर', 'household', 'house', 'home']);
   const DUE_P = ['aana tha', 'आना था', 'milna tha', 'मिलना था', 'was due', 'what all', 'due this month'];
   const FULL_W = new Set(['poora', 'pura', 'पूरा', 'full', 'everything', 'sab', 'सब']);
@@ -347,7 +383,7 @@
   /**
    * Classify what the caller wants.
    * Returns { intent, schemes, quantity, yesNo, lang, changes }.
-   * intent is one of: repeat, bye, complaint_status, helpline, report_gap, complaint,
+   * intent is one of: repeat, bye, complaint_status, helpline, remedy, report_gap, complaint,
    * check_one, check_all, yes, no, unknown.
    */
   function classify(raw) {
@@ -357,7 +393,8 @@
     const schemes = detectSchemes(raw);
     const quantity = parseQuantity(raw);
     const yn = yesNo(raw);
-    const isQuestion = hasPhrase(text, QUESTION_P) || hasAny(toks, QUESTION_W);
+    // "did" makes a question only at the start ("did my pension come?"), not in "I did not get it".
+    const isQuestion = hasPhrase(text, QUESTION_P) || hasAny(toks, QUESTION_W) || ['did', 'has', 'is', 'was'].includes(toks[0]);
     const negated = hasAny(toks, NO);
     const received = hasAny(toks, RECEIVED);
     const base = { schemes, quantity, yesNo: yn, lang: detectLang(raw), changes: norm.changes, text };
@@ -367,10 +404,19 @@
     if (hasAny(toks, BYE) || hasPhrase(text, BYE_P)) return Object.assign(base, { intent: 'bye' });
     if (hasAny(toks, COMPLAINT) && hasPhrase(text, STATUS_P)) return Object.assign(base, { intent: 'complaint_status' });
     if (hasAny(toks, HELPLINE_W) || hasPhrase(text, HELPLINE_P)) return Object.assign(base, { intent: 'helpline' });
+    // "What can I do about it?" — but if they also told us an amount, treat it as a gap report first.
+    const unitQty = quantity && quantity.unit;
+    if ((hasAny(toks, REMEDY_W) || hasPhrase(text, REMEDY_P)) && !unitQty) return Object.assign(base, { intent: 'remedy' });
+    // "Why didn't my pension come?" — explain the likely reason and what to do.
+    if (hasAny(toks, WHY_W) && !unitQty) return Object.assign(base, { intent: 'remedy' });
     if (quantity && (received || quantity.shortfall) && !hasPhrase(text, QUESTION_P) && !(toks.includes('kitna') || toks.includes('कितना'))) {
       return Object.assign(base, { intent: 'report_gap' });
     }
     if (negated && received && !isQuestion) return Object.assign(base, { intent: 'report_gap' });
+    // "राशन कम मिला" — less, but no amount yet: ask how much.
+    if (hasAny(toks, SHORT) && (received || schemes.length) && !isQuestion) return Object.assign(base, { intent: 'report_gap', needAmount: true });
+    // "my wages are pending" — use what the records say was paid.
+    if (hasAny(toks, PENDING_W) && schemes.length && !isQuestion && !toks.includes('was')) return Object.assign(base, { intent: 'report_gap', pending: true });
     if (hasAny(toks, COMPLAINT)) return Object.assign(base, { intent: 'complaint' });
     if (schemes.length && (isQuestion || received || toks.length <= 3 || !yn)) return Object.assign(base, { intent: 'check_one' });
     if (hasAny(toks, ALL_W) && (isQuestion || hasPhrase(text, DUE_P) || toks.length <= 4)) {
@@ -378,6 +424,8 @@
       return Object.assign(base, { intent: 'check_all' });
     }
     if (hasPhrase(text, DUE_P)) return Object.assign(base, { intent: 'check_all' });
+    // "मेरे खाते में पैसे आए या नहीं?" — a question about money arriving, no scheme named.
+    if (hasPhrase(text, QUESTION_P) && (received || hasAny(toks, MONEY_W))) return Object.assign(base, { intent: 'check_all' });
     if (yn === 'yes') return Object.assign(base, { intent: 'yes' });
     if (yn === 'no') return Object.assign(base, { intent: 'no' });
     return Object.assign(base, { intent: 'unknown' });

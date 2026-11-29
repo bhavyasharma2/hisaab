@@ -101,3 +101,19 @@ test('officials summary and slip pages are served', async () => {
   const r = await fetch(base + '/api/complaints/slip?id=2604&token=nope');
   assert.equal(r.status, 404);
 });
+
+test('translate and tts endpoints say key not set without a key', async () => {
+  for (const [p, b] of [['/api/translate', { text: 'नमस्ते', source: 'hi-IN', target: 'bn-IN' }], ['/api/tts', { text: 'নমস্কার', lang: 'bn-IN' }]]) {
+    const r = await post(p, b);
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).error, 'key_not_set');
+  }
+});
+
+test('landing page is served and links to the app', async () => {
+  const r = await fetch(base + '/about.html');
+  assert.equal(r.status, 200);
+  const html = await r.text();
+  assert.match(html, /Try the demo/);
+  assert.match(html, /href="\/"/);
+});
