@@ -199,6 +199,7 @@
       en: `According to the records, nothing is missing in ${SCHEME_NAME[scheme].en} this month. If you got less, tell me how much you got.`
     }),
     alreadyFiled: (id) => ({ hi: `इस महीने की यह शिकायत पहले से दर्ज है। शिकायत नंबर है ${spaced(id)}।`, en: `This complaint is already registered for this month. The complaint number is ${spaced(id)}.` }),
+    noComplaint: () => ({ hi: 'ठीक है, कोई शिकायत नहीं लिखी।', en: 'Okay, no complaint written.' }),
     cancelled: () => ({ hi: 'ठीक है, शिकायत नहीं भेजी।', en: 'Okay, the complaint was not sent.' }),
     statusNone: () => ({ hi: 'आपकी कोई शिकायत दर्ज नहीं है।', en: 'You have no complaints on record.' }),
     statusItem: (c) => ({
@@ -754,8 +755,18 @@
           this.lastQuestion = 'anythingElse';
           return this.out([M.okay(), M.anythingElse()]);
         }
-        this.state = 'gap_amount';
-        return this.out([M.askAmount()]);
+        // "No, I got 10 kg" corrects the amount; a plain "no" means no complaint.
+        if (c.quantity) return this.onGapAmount(c);
+        this.gap = null;
+        this.state = 'listen';
+        this.lastQuestion = 'anythingElse';
+        const next = this.takeFollowUp();
+        if (next) {
+          next.say = [M.noComplaint()].concat(next.say);
+          this.lastSay = next.say;
+          return next;
+        }
+        return this.out([M.noComplaint(), M.anythingElse()]);
       }
       if (c.quantity) return this.onGapAmount(c);
       return this.out([M.askYesNo()]);
@@ -791,7 +802,8 @@
         if (next) {
           next.say = [first, M.followUp(g.scheme, this.stateCode())].concat(next.say);
           this.lastSay = next.say;
-          return Object.assign(next, slip);
+          // The slip belongs to the complaint just filed, not to the follow-up question after it.
+          return Object.assign(next, slip, { slipAfter: 2 });
         }
         return this.out([first, M.followUp(g.scheme, this.stateCode()), M.anythingElse()], 'speech', slip);
       }

@@ -492,3 +492,30 @@ test('"How to get eKYC?" is understood as a PM Kisan question', async () => {
   const r = await say('How to get eKYC?', 0.9);
   assert.match(r.say.map((s) => s.en).join(' '), /how to do e-KYC/);
 });
+
+test('a correction transcribed as "3rd" (Sarvam code-mix) still fixes the digit', async () => {
+  const { conv, say, hi } = newCall();
+  await conv.handle({ type: 'start' });
+  await say('घर का हिसाब', 0.9);
+  await say('चार सात पाँच नौ एक पाँच तीन शून्य छह आठ', 0.9);
+  const r = await say('नहीं, 3rd नंबर 5 नहीं, 2 है।', 0.9);
+  assert.equal(r.state, 'confirm_card');
+  assert.match(hi(r), /4 7 2, 9 1 5, 3 0 6 8/);
+});
+
+test('slip after a complaint is placed before the follow-up question', async () => {
+  const { conv, say } = newCall();
+  await conv.handle({ type: 'start' });
+  await say('what was due', 0.9);
+  await say('3 0 5 6 7 1 8 2 9 4', 0.9);
+  await say('yes', 0.9);
+  await say('Senthil Kumar', 0.9);
+  await say('I want to register a complaint about the 5 kg being less, and I also want to know how to get my e-KYC done.', 0.9);
+  await say('yes', 0.9);
+  const r = await say('yes', 0.9);
+  assert.ok(r.slip);
+  assert.equal(r.slipAfter, 2);
+  assert.match(r.say[1].en, /1100/);
+  const n = await say('no', 0.9);
+  assert.ok(!n.slip);
+});

@@ -1,26 +1,53 @@
-# Hisaab — demo video script (target 2:50, hard limit 3:00)
+# Hisaab — demo video script (about 2:55, limit 3:00)
 
-**Setup before recording**
-- Chrome, `http://localhost:3000`, Sarvam key in `.env`. Zoom the browser to 110% so text reads on YouTube.
-- Settings: Speech engine **Auto**, Hands-free **on**, English subtitles **on**, market noise **off**, Caller's state **Rajasthan**.
-- Open the phone in the large (tablet) view. Have `/officials.html` ready in a second tab, but don't open it yet.
-- Record the screen with system audio and your mic (OBS, or Win+Alt+R). Speak like a caller: calm, normal speed.
-- Upload to YouTube as **Unlisted**. Title: *Hisaab — check your ration, pension, PM Kisan and MGNREGA by voice*.
+Narration is an AI voiceover (Indian English voice, e.g. ElevenLabs or Sarvam Bulbul).
+The two calls are real people: Kamla Devi (Hindi) and Senthil Kumar (English).
 
-| Time | Who | On screen | Say / do |
-|---|---|---|---|
-| 0:00–0:15 | **AI voiceover** | Title card, then the app home | "Every month, crores of families are owed ration, pension, PM Kisan and MGNREGA money. Most have no easy way to check if they got all of it. Hisaab lets them check, and complain, just by asking, in their own language." |
-| 0:15–0:22 | You | Press **Start call** | Let the greeting play. Say: *"इस महीने घर में क्या-क्या आना था?"* |
-| 0:22–0:40 | You | Card read-back | Say the card with the third digit wrong on purpose: *"चार सात पाँच नौ एक पाँच तीन शून्य छह आठ"*. When it reads back, say: *"नहीं, तीसरा नंबर 5 नहीं 2 है"*. It reads back the fixed number → *"हाँ"*. |
-| 0:40–0:48 | You | Name check | *"कमला देवी"*. Nothing is shown until card and name match. |
-| 0:48–1:05 | You | Full account | Let it read ration, pension, MGNREGA. The records table fills in beside the phone. |
-| 1:05–1:30 | You | The key moment | *"मुझे सिर्फ़ 30 किलो मिला"* → it says 5 kg short **and** that records claim 35 kg was given. *"हाँ"* → *"हाँ, भेज दो"*. It reads the complaint number digit by digit and the 1967 / Rajasthan Sampark 181 helplines. Click **Complaint slip** for 2 seconds, then close it. |
-| 1:30–1:55 | You | Tablet view + Settings | End the call. Explain the tablet view (the phone opened large over a blurred page), then turn **market background noise on** and explain it: traffic, people talking, a vendor, horns, made live in the browser to show the speech recognition working through street noise. |
-| 1:55–2:25 | You | Senthil, English, in noise | Start call. *"What was due to my house this month?"* → *"3 0 5 6 7 1 8 2 9 4"* → *"yes"* → *"Senthil Kumar"* → *"I was given 15 kg but 20 kg was due."* → *"yes"* → *"yes"*. It files the complaint and gives **Tamil Nadu's** helpline 1100, not Rajasthan's. End the call, noise off. |
-| 2:25–2:40 | You | Officials' view tab | Open `/officials.html`. Point at **Fair Price Shop 7, Kalwar — INSPECT**: Kamla's complaint just joined the others. Card numbers masked, no names. |
-| 2:40–2:55 | **AI voiceover** | Closing card | "Hisaab never guesses silently. It reads back every number, asks when unsure, and works through street noise, in Hindi, English and nine more Indian languages. One Docker command to run. Next: a basic phone number for every family in Rajasthan." |
+## Scenes
 
-**If something goes wrong while recording**
-- A mishearing is fine to keep: the read-back catching it is the best possible proof.
-- If the noise drowns your voice, step closer to the mic or press ⌨️ and type that one line.
-- Over 3:00? Cut the full-account reading (0:48–1:05) to its first sentence, and the slip glimpse.
+**Scene 1 · 0:00–0:20 · Landing page (`/about.html`), slow scroll** — VO:
+> "For a daily-wage family, five kilos of ration or one pension payment is a big deal. But when it doesn't come, how do they even check? Many can't read a government portal, many don't have a smartphone, and nobody tells them where to complain. That's why I built Hisaab. You just ask, out loud, in your own language. Let's see it in action."
+
+Cut to the app (tablet view).
+
+**Scene 2 · 0:20–0:27 · App home, phone in tablet view** — VO:
+> "Meet Kamla Devi, a widow from a village near Jaipur. She's going to ask about her family's benefits this month, in Hindi."
+
+**Scene 3 · 0:27–1:35 · Kamla's call (real voice, no VO)**
+1. Start call: "इस महीने घर में क्या-क्या आना था?"
+2. Card, 3rd digit wrong on purpose: "चार सात पाँच नौ एक पाँच तीन शून्य छह आठ"
+3. Read-back: "नहीं, तीसरा नंबर 5 नहीं 2 है"
+4. Fixed number: "हाँ"
+5. "कमला देवी"
+6. App reads her schemes.
+7. "मुझे सिर्फ़ 30 किलो मिला" → "हाँ" → "हाँ, भेज दो"
+8. Complaint slip open for 2 seconds, then End.
+
+Optional VO laid over step 3's read-back (keep it short, under the app audio):
+> "She got one digit wrong. Hisaab reads it back, and she fixes just that digit."
+
+**Scene 4 · 1:35–1:58 · Tablet view, then market noise switched on** — VO:
+> "One thing I kept in mind: nobody calls from a quiet room. So I added a market noise mode. Traffic, people talking, a vendor shouting, horns. Now let's try a harder one. Senthil Kumar, from Tamil Nadu, asking in English, with all of this going on in the background."
+
+Keep the noise audible under the VO.
+
+**Scene 5 · 1:58–2:32 · Senthil's call, in noise (real voice, no VO)**
+1. Start call: "What was due to my house this month?"
+2. "3 0 5 6 7 1 8 2 9 4" → "yes"
+3. "Senthil Kumar"
+4. "I want to register a complaint about the 5 kg being less, and I also want to know how to get my e-KYC done."
+5. "yes" → type "yes" with ⌨️
+6. App files it, gives Tamil Nadu's 1100 helpline, explains e-KYC. Answer the next question: "no"
+7. End, noise off.
+
+**Scene 6 · 2:32–2:45 · Officials' view (`/officials.html`)** — VO:
+> "Every complaint also lands here, grouped by ration shop. This shop in Kalwar has several families saying they got less, while its records say full ration was given. So it's flagged for inspection. And no names are shown, so the dealer never knows who complained."
+
+**Scene 7 · 2:45–2:57 · Back to the landing page or a closing card** — VO:
+> "That's Hisaab. Right now it runs in any browser, by voice or by typing. Next, I want to put it on a regular phone number, so anyone with a basic phone can just call and ask."
+
+## Recording order
+1. Record Kamla's call and Senthil's call as separate clips (Settings: hands-free on, subtitles on, caller's state Rajasthan; restart the server before each take).
+2. Record silent screen clips: landing page scroll, app home, tablet view + turning noise on, officials' view.
+3. Generate the VO lines as separate audio files.
+4. Assemble in CapCut: VO over the silent clips, call clips with their own audio. Lower the market noise to about 30% under the Scene 4 VO.

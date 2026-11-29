@@ -285,8 +285,16 @@
       }
       if (my !== turnId) return;
     }
-    addBot(r.say, speakLang, shown);
-    if (r.slip) addSlipLink(r.slip);
+    const cut = r.slip && r.slipAfter && r.slipAfter < r.say.length ? r.slipAfter : 0;
+    if (cut) {
+      // Complaint lines, then its slip, then the follow-up answer as its own bubble.
+      addBot(r.say.slice(0, cut), speakLang, shown ? shown.slice(0, cut) : null);
+      addSlipLink(r.slip);
+      addBot(r.say.slice(cut), speakLang, shown ? shown.slice(cut) : null);
+    } else {
+      addBot(r.say, speakLang, shown);
+      if (r.slip) addSlipLink(r.slip);
+    }
     showKeypad(r.expect === 'keypad');
     setMic('speaking');
     if (shown) {
