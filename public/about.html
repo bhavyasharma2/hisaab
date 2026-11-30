@@ -96,7 +96,9 @@ footer { background: #0b1630; color: #8f9bbd; font-size: 13.5px; padding: 22px 0
 footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 
 @media (max-width: 900px) {
-  .hero .wrap, .split { grid-template-columns: 1fr; }
+  .hero .wrap, .split { grid-template-columns: minmax(0, 1fr); }
+  .hero .wrap > *, .split > *, .card { min-width: 0; }
+  .card table { display: block; overflow-x: auto; }
   .hero h1 { font-size: 42px; }
   .hero .copy { padding: 50px 0 10px; }
   .steps { grid-template-columns: 1fr 1fr; }
@@ -104,6 +106,16 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   .pipe .arr { display: none; }
   nav .links a:not(.btn) { display: none; }
   h2 { font-size: 30px; }
+}
+@media (max-width: 560px) {
+  .hero h1 { font-size: 34px; }
+  .steps { grid-template-columns: 1fr; }
+  .closing h2 { font-size: 30px; }
+  .closing p { font-size: 17px; padding: 0 6px; }
+  .art svg, .split svg { max-width: 100%; height: auto; }
+  .split div { min-width: 0; max-width: 100%; }
+  #officials .split > div:last-child { flex-wrap: wrap; }
+  #officials .split > div:last-child > div:first-child { flex: 1 1 100%; }
 }
 </style>
 </head>

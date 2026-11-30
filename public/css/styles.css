@@ -250,3 +250,50 @@ body.expanded .type-btn { width: 52px; height: 52px; font-size: 24px; }
 .phone-top .expand-btn { white-space: nowrap; }
 .phone-top .expand-btn .lbl { display: none; }
 body.expanded .phone-top .expand-btn .lbl { display: inline; }
+
+/* ---------------- phones and small tablets ---------------- */
+@media (max-width: 900px) {
+  /* one column: the phone must scroll away with the page, not sit on top of the panels below */
+  .phone-wrap { position: static; }
+  .phone { height: min(700px, calc(100svh - 32px)); min-height: 520px; }
+}
+@media (max-width: 700px) {
+  /* wide tables scroll sideways inside their card instead of being cut off */
+  .card table, .wrap-table table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .card { padding: 14px; }
+}
+@media (max-width: 900px) {
+  /* minmax(0, 1fr): a wide table or long line must not stretch the column past the screen */
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .panel, .phone-wrap, .card { min-width: 0; }
+}
+@media (max-width: 480px) {
+  .layout { padding: 10px; gap: 16px; }
+  .phone { padding: 10px; border-radius: 30px; }
+  .phone-top { font-size: 12px; gap: 6px; }
+  .phone-top .right { gap: 6px; }
+  .lang-sel { max-width: 92px; }
+  .controls { gap: 8px; padding: 10px 10px 12px; }
+  .mic-label { font-size: 12px; min-width: 0; }
+  .end-btn { padding: 0 10px; font-size: 12px; }
+  .sim, .sim input, #simText { min-width: 0; }
+  .topbar { padding-left: 14px; padding-right: 14px; }
+}
+@media (max-width: 700px) {
+  select { max-width: 100%; }
+  /* card numbers may wrap on a phone so the test table fits the screen */
+  .card .mono { white-space: normal; }
+  /* tablet view on a phone: icons only, no squeezed labels */
+  body.expanded .phone-top .expand-btn .lbl { display: none; }
+  body.expanded .phone-top > span:first-child { display: none; }
+  body.expanded .mic-label { display: none; }
+  body.expanded .mic { width: 64px; height: 64px; font-size: 26px; }
+  body.expanded .controls { justify-content: space-between; }
+  body.expanded .phone { padding: 10px; border-radius: 24px; }
+}
+@media (max-width: 700px) {
+  body.expanded .end-btn { height: 42px; padding: 0 12px; font-size: 13px; }
+  body.expanded .controls { gap: 10px; }
+  .try-pop table { display: block; overflow-x: auto; }
+  .try-pop .mono { white-space: normal; }
+}
